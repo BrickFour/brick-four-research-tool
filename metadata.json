@@ -1,0 +1,8 @@
+{
+  "name": " Brickfour Research Dashboard ",
+  "description": "A professional client-side market and competitor research dashboard that generates highly editable structured reports with boardroom-style presentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
