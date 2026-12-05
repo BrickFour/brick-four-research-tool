@@ -1,131 +1,22 @@
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { PropertyType } from "../labels";
 import { getResearchPrompt, getMarketPrompt, getCompetitorPrompt } from "./prompts";
 import { fetchLiveWebGrounding } from "./web_grounding_service";
+import {
+  Type,
+  getConfiguredAiClients,
+  getModels,
+  getSearchModels,
+  generateOnce,
+  isAiQuotaError,
+  isAiAuthError,
+  markAiKeyExhausted,
+  buildQuotaErrorMessage,
+  safeJsonParse,
+  fillFromSchema,
+} from "./ai_client";
 
-export interface GeminiKeyEntry {
-  name: "GEMINI_API_KEY" | "GEMINI_API_KEY1";
-  client: GoogleGenAI;
-}
-
-const clientCache = new Map<string, GoogleGenAI>();
-const exhaustedKeyCooldown = new Map<string, number>();
 const searchToolCooldown = new Map<string, number>();
-const KEY_COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes cooldown after generation quota exhaustion
-const SEARCH_TOOL_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown for googleSearch grounding 429s
-
-function getOrCreateClient(apiKey: string): GoogleGenAI {
-  let client = clientCache.get(apiKey);
-  if (!client) {
-    client = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          "User-Agent": "aistudio-build",
-        },
-      },
-    });
-    clientCache.set(apiKey, client);
-  }
-  return client;
-}
-
-export function isGeminiQuotaError(err: any): boolean {
-  const msg = String(err?.message || err || "");
-  return (
-    err?.status === 429 ||
-    err?.statusCode === 429 ||
-    msg.includes("429") ||
-    msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.toLowerCase().includes("quota")
-  );
-}
-
-export function isGeminiAuthError(err: any): boolean {
-  const msg = String(err?.message || err || "");
-  return (
-    err?.status === 401 ||
-    err?.statusCode === 401 ||
-    err?.status === 403 ||
-    err?.statusCode === 403 ||
-    msg.includes("API_KEY_INVALID") ||
-    msg.includes("PERMISSION_DENIED") ||
-    msg.toLowerCase().includes("api key not valid")
-  );
-}
-
-export function markGeminiKeyExhausted(keyName: string): void {
-  exhaustedKeyCooldown.set(keyName, Date.now() + KEY_COOLDOWN_MS);
-}
-
-export function getGeminiKeyStatus(): {
-  primarySet: boolean;
-  secondarySet: boolean;
-  keysIdentical: boolean;
-} {
-  const primary = (process.env.GEMINI_API_KEY || "").trim();
-  const secondary = (process.env.GEMINI_API_KEY1 || "").trim();
-  return {
-    primarySet: Boolean(primary),
-    secondarySet: Boolean(secondary),
-    keysIdentical: Boolean(primary && secondary && primary === secondary),
-  };
-}
-
-/**
- * Returns configured Gemini API key clients in priority order:
- * Primary = GEMINI_API_KEY, Secondary = GEMINI_API_KEY1.
- * Healthy keys are always tried ahead of keys cooling down from recent 429 errors.
- */
-export function getConfiguredGeminiClients(): GeminiKeyEntry[] {
-  const primary = (process.env.GEMINI_API_KEY || "").trim();
-  const secondary = (process.env.GEMINI_API_KEY1 || "").trim();
-
-  const entries: GeminiKeyEntry[] = [];
-  if (primary) {
-    entries.push({ name: "GEMINI_API_KEY", client: getOrCreateClient(primary) });
-  }
-  if (secondary && secondary !== primary) {
-    entries.push({ name: "GEMINI_API_KEY1", client: getOrCreateClient(secondary) });
-  }
-
-  if (entries.length === 0) {
-    throw new Error(
-      "Neither GEMINI_API_KEY nor GEMINI_API_KEY1 is configured. Please set GEMINI_API_KEY (and optionally secondary GEMINI_API_KEY1) in Settings > Secrets."
-    );
-  }
-
-  const now = Date.now();
-  const healthy = entries.filter((e) => (exhaustedKeyCooldown.get(e.name) || 0) <= now);
-  const cooling = entries.filter((e) => (exhaustedKeyCooldown.get(e.name) || 0) > now);
-  return [...healthy, ...cooling];
-}
-
-export function buildQuotaErrorMessage(exhaustedKeyNames: string[]): string {
-  const status = getGeminiKeyStatus();
-  const uniqueExhausted = Array.from(new Set(exhaustedKeyNames));
-
-  if (status.keysIdentical) {
-    return "Gemini API quota exceeded on GEMINI_API_KEY (note: GEMINI_API_KEY1 currently has the exact same key value). Please set a different billing-enabled key in Settings > Secrets and try again.";
-  }
-  if (uniqueExhausted.length >= 2) {
-    return `Gemini API quota exceeded on BOTH ${uniqueExhausted.join(" and ")}. Please update at least one billing-enabled key in Settings > Secrets and try again.`;
-  }
-  if (uniqueExhausted.length === 1) {
-    const failedKey = uniqueExhausted[0];
-    const otherKey = failedKey === "GEMINI_API_KEY" ? "GEMINI_API_KEY1" : "GEMINI_API_KEY";
-    const otherConfigured = otherKey === "GEMINI_API_KEY1" ? status.secondarySet : status.primarySet;
-    if (!otherConfigured) {
-      return `Gemini API quota exceeded on ${failedKey} (${otherKey} is not configured). Please update ${failedKey} or add a secondary ${otherKey} in Settings > Secrets and try again.`;
-    }
-    return `Gemini API quota exceeded on ${failedKey}. Please update your key in Settings > Secrets and try again.`;
-  }
-  return "Gemini API quota exceeded — unable to fetch real verified market data right now. Please update GEMINI_API_KEY or GEMINI_API_KEY1 in Settings > Secrets and try again.";
-}
-
-export function getGeminiClient(): GoogleGenAI {
-  return getConfiguredGeminiClients()[0].client;
-}
+const SEARCH_TOOL_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown for web_search 429s
 
 // Structured Output Schema for Institutional Real Estate Market Research Report
 export const marketResearchResponseSchema = {
@@ -1124,7 +1015,40 @@ export function getSchema(
   return cloned;
 }
 
-export interface GeminiParams {
+/** Number of parallel section groups for report writing (OPENAI_REPORT_PARALLEL, default 3, 1 = single call). */
+function reportParallelGroups(): number {
+  const n = Number(process.env.OPENAI_REPORT_PARALLEL || 3);
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), 6) : 3;
+}
+
+/**
+ * Splits a report schema's top-level sections into `n` groups of similar size
+ * (schema size is a good proxy for how much text the section produces).
+ */
+function splitSchemaIntoGroups(schema: any, n: number): any[] {
+  const entries = Object.entries(schema.properties || {});
+  if (n <= 1 || entries.length <= 1) return [schema];
+  const bins = Array.from({ length: Math.min(n, entries.length) }, () => ({ size: 0, keys: [] as string[] }));
+  entries
+    .map(([k, v]) => ({ k, size: JSON.stringify(v).length }))
+    .sort((a, b) => b.size - a.size)
+    .forEach(({ k, size }) => {
+      const bin = bins.reduce((min, b) => (b.size < min.size ? b : min), bins[0]);
+      bin.keys.push(k);
+      bin.size += size;
+    });
+  const order = entries.map(([k]) => k);
+  return bins.map((b) => {
+    const keys = order.filter((k) => b.keys.includes(k));
+    return {
+      ...schema,
+      properties: Object.fromEntries(keys.map((k) => [k, schema.properties[k]])),
+      required: (schema.required || []).filter((k: string) => keys.includes(k)),
+    };
+  });
+}
+
+export interface ReportParams {
   business_name?: string;
   business_type?: string;
   target_area: string;
@@ -1134,7 +1058,7 @@ export interface GeminiParams {
   property_type?: PropertyType;
 }
 
-export async function generateReportWithGemini(params: GeminiParams): Promise<any> {
+export async function generateReport(params: ReportParams): Promise<any> {
   const {
     business_name,
     business_type,
@@ -1148,7 +1072,7 @@ export async function generateReportWithGemini(params: GeminiParams): Promise<an
   const exhaustedKeys: string[] = [];
 
   try {
-    const initialClients = getConfiguredGeminiClients();
+    const initialClients = getConfiguredAiClients();
 
     // 1. Build prompt and schema based on requested template & property type
     const schema = getSchema(report_type, property_type);
@@ -1178,11 +1102,12 @@ export async function generateReportWithGemini(params: GeminiParams): Promise<an
     let groundingContext = "";
     const sources: { id: number; title: string; url: string }[] = [];
 
-    const modelsToTry = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+    const modelsToTry = getModels();
 
-    console.log(`[Gemini Pass 1] Performing live web-grounded research for ${property_type} in "${target_area}" (available keys: ${initialClients.map((c) => c.name).join(" -> ")})...`);
+    console.log(`[OpenAI Pass 1] Performing live web-search research for ${property_type} in "${target_area}" (available keys: ${initialClients.map((c) => c.name).join(" -> ")})...`);
     const researchPrompt = getResearchPrompt(property_type, target_area);
     let pass1Succeeded = false;
+    const pass1Start = Date.now();
 
     const nowTs = Date.now();
     const searchEligibleClients = initialClients.filter(
@@ -1192,50 +1117,35 @@ export async function generateReportWithGemini(params: GeminiParams): Promise<an
     for (const keyEntry of searchEligibleClients) {
       let sawSearchQuotaOnThisKey = false;
 
-      for (const searchModel of modelsToTry) {
+      for (const searchModel of getSearchModels()) {
         try {
-          const researchResponse = await keyEntry.client.models.generateContent({
-            model: searchModel,
+          const research = await generateOnce(keyEntry.client, searchModel, {
             contents: researchPrompt,
-            config: {
-              tools: [{ googleSearch: {} }],
-            },
+            search: true,
           });
-          const text = (researchResponse.text || "").trim();
-          const chunks = researchResponse.candidates?.[0]?.groundingMetadata?.groundingChunks;
-          if (chunks && Array.isArray(chunks)) {
-            const urlToId = new Map<string, number>();
-            chunks.forEach((c: any) => {
-              const uri = c.web?.uri;
-              const title = c.web?.title || uri;
-              if (uri && !urlToId.has(uri)) {
-                const id = sources.length + 1;
-                urlToId.set(uri, id);
-                sources.push({ id, title, url: uri });
-              }
-            });
-          }
-          if (text) {
-            groundingContext = text;
+          research.sources.forEach((src) => {
+            if (!sources.some((x) => x.url === src.url)) {
+              sources.push({ id: sources.length + 1, title: src.title, url: src.url });
+            }
+          });
+          if (research.text) {
+            groundingContext = research.text;
             pass1Succeeded = true;
-            console.log(`[Gemini Pass 1] Google Search grounding succeeded using ${keyEntry.name} (${searchModel}). Found ${sources.length} verified web sources.`);
+            console.log(`[OpenAI Pass 1] Web search succeeded using ${keyEntry.name} (${searchModel}) in ${((Date.now() - pass1Start) / 1000).toFixed(1)}s. Found ${sources.length} cited web sources.`);
             break;
           }
         } catch (pass1Err: any) {
-          const isQuota = isGeminiQuotaError(pass1Err);
-          const isAuth = isGeminiAuthError(pass1Err);
-          if (isAuth) {
-            markGeminiKeyExhausted(keyEntry.name);
-            console.log(`[Gemini Failover] ${keyEntry.name} failed auth check — switching to next key if configured.`);
+          if (isAiAuthError(pass1Err)) {
+            markAiKeyExhausted(keyEntry.name);
+            console.log(`[OpenAI Failover] ${keyEntry.name} failed auth check — switching to next key if configured.`);
             break;
           }
-          if (isQuota) {
+          if (isAiQuotaError(pass1Err)) {
             sawSearchQuotaOnThisKey = true;
-            console.log(`[Gemini Pass 1] ${keyEntry.name} / ${searchModel} Google Search grounding quota reached (429) — will use live server web grounding if needed.`);
-            break; // Search grounding quota is shared per key; no need to hammer other models with search tool
-          } else {
-            console.log(`[Gemini Pass 1] ${keyEntry.name} / ${searchModel} search grounding issue: ${pass1Err?.status || "error"}`);
+            console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} quota or rate limit reached (429) — will use live server web grounding if needed.`);
+            break;
           }
+          console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} web search issue: ${pass1Err?.status || ""} ${pass1Err?.message || "error"}`);
         }
       }
 
@@ -1244,15 +1154,14 @@ export async function generateReportWithGemini(params: GeminiParams): Promise<an
       }
 
       if (sawSearchQuotaOnThisKey) {
-        // Put ONLY Google Search grounding on cooldown for this key; normal Pass 2 generation still works!
         searchToolCooldown.set(keyEntry.name, Date.now() + SEARCH_TOOL_COOLDOWN_MS);
       }
     }
 
     // Automatic Live Server-Side Real-Estate Web Grounding (Google News India RSS + Wikipedia API)
-    // Used whenever Gemini's built-in googleSearch tool hits free-tier quota limits — zero dummy data!
+    // Used whenever OpenAI web search is unavailable (quota / errors) — zero dummy data!
     if (!pass1Succeeded || !groundingContext) {
-      console.log(`[Live Web Grounding] Gemini googleSearch grounding quota unavailable — fetching live Indian real-estate web sources directly for "${target_area}"...`);
+      console.log(`[Live Web Grounding] OpenAI web search unavailable — fetching live Indian real-estate web sources directly for "${target_area}"...`);
       const liveGrounding = await fetchLiveWebGrounding(target_area, property_type);
       groundingContext = liveGrounding.contextText;
       liveGrounding.sources.forEach((s) => {
@@ -1263,9 +1172,9 @@ export async function generateReportWithGemini(params: GeminiParams): Promise<an
     }
 
     const runGeneration = async (
-      aiClient: GoogleGenAI,
+      aiClient: any,
       extraInstruction = "",
-      modelName = "gemini-4-hydrogen"
+      modelName = modelsToTry[0]
     ) => {
       const sourcesListText =
         sources.length > 0
@@ -1285,28 +1194,37 @@ ${groundingContext}
 </GROUNDED_RESEARCH_CONTEXT>${sourcesListText}`;
 
       const fullPrompt = extraInstruction ? `${combinedPrompt}\n\n${extraInstruction}` : combinedPrompt;
-      const config: any = {
-        responseMimeType: "application/json",
-        responseSchema: schema,
-      };
-      // Gemini 4 models default to ThinkingLevel.HIGH (very slow for large JSON).
-      // Use ThinkingLevel.LOW to minimize latency and avoid HTTP proxy timeouts, and omit deprecated sampling params.
-      if (modelName.startsWith("gemini-4-")) {
-        config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      } else {
-        config.temperature = 0.2;
+      // Write the report's sections in parallel groups: one call per group, all sharing the same
+      // grounded research, then merge. Output length dominates latency, so this cuts writing time ~3x.
+      const groups = splitSchemaIntoGroups(schema, reportParallelGroups());
+      const parts = await Promise.all(
+        groups.map((group) => {
+          const sectionNote =
+            groups.length > 1
+              ? `\n\nOUTPUT SCOPE: This call writes ONLY these report sections: ${Object.keys(group.properties).join(", ")}. The other sections are written in parallel by separate calls from the same research, so give these sections your full, complete detail.`
+              : "";
+          // Low reasoning effort keeps large JSON reports fast and avoids proxy timeouts.
+          return generateOnce(aiClient, modelName, { contents: fullPrompt + sectionNote, schema: group, strict: true, effort: "low" });
+        })
+      );
+      const merged: any = {};
+      for (const part of parts) {
+        const obj = safeJsonParse<any>(part.text, null);
+        if (!obj || typeof obj !== "object") throw new SyntaxError("Model returned invalid JSON for a report section group");
+        Object.assign(merged, obj);
       }
-
-      const response = await aiClient.models.generateContent({
-        model: modelName,
-        contents: fullPrompt,
-        config,
-      });
-      return response;
+      // Restore the schema's section order (groups finish in any order).
+      const ordered: any = {};
+      for (const k of Object.keys(schema.properties || {})) if (k in merged) ordered[k] = merged[k];
+      Object.assign(ordered, merged);
+      return { text: JSON.stringify(ordered), sources: [] as any[] };
     };
 
     const parseAndFormatResponse = (text: string) => {
-      const report = JSON.parse(text);
+      const parsed = safeJsonParse<any>(text, null);
+      if (!parsed || typeof parsed !== "object") throw new SyntaxError("Model returned invalid JSON");
+      // Guarantee every section the UI renders exists, so a partial reply can never blank the page.
+      const report = fillFromSchema(schema, parsed);
       if (report_type === "competitor_research" && report.competitorProfiles) {
         report.competitorProfiles = report.competitorProfiles.map((cp: any) => ({
           ...cp,
@@ -1322,7 +1240,7 @@ ${groundingContext}
     };
 
     let lastError: any = null;
-    const pass2Clients = getConfiguredGeminiClients();
+    const pass2Clients = getConfiguredAiClients();
 
     for (const keyEntry of pass2Clients) {
       let sawQuotaOnThisKey = false;
@@ -1330,23 +1248,25 @@ ${groundingContext}
 
       for (const modelName of modelsToTry) {
         try {
-          console.log(`[Gemini Pass 2] Synthesizing grounded report with ${keyEntry.name} / ${modelName}...`);
+          console.log(`[OpenAI Pass 2] Synthesizing grounded report with ${keyEntry.name} / ${modelName}...`);
+          const pass2Start = Date.now();
           const response = await runGeneration(keyEntry.client, "", modelName);
+          console.log(`[OpenAI Pass 2] ${modelName} finished in ${((Date.now() - pass2Start) / 1000).toFixed(1)}s (${response.text.length} chars).`);
           finalResponseText = response.text || "";
           return parseAndFormatResponse(finalResponseText);
         } catch (error: any) {
           lastError = error;
 
-          if (isGeminiAuthError(error)) {
+          if (isAiAuthError(error)) {
             authFailed = true;
-            markGeminiKeyExhausted(keyEntry.name);
-            console.log(`[Gemini Failover] ${keyEntry.name} failed auth in Pass 2 — switching to next key...`);
+            markAiKeyExhausted(keyEntry.name);
+            console.log(`[OpenAI Failover] ${keyEntry.name} failed auth in Pass 2 — switching to next key...`);
             break;
           }
 
           const isJsonError = error instanceof SyntaxError || String(error?.message || "").includes("JSON");
           if (isJsonError) {
-            console.log(`[Gemini Retry] JSON parsing failed. Retrying ${keyEntry.name} / ${modelName} with stricter formatting instructions...`);
+            console.log(`[OpenAI Retry] JSON parsing failed. Retrying ${keyEntry.name} / ${modelName} with stricter formatting instructions...`);
             try {
               const retryResponse = await runGeneration(
                 keyEntry.client,
@@ -1356,39 +1276,39 @@ ${groundingContext}
               finalResponseText = retryResponse.text || "";
               return parseAndFormatResponse(finalResponseText);
             } catch (retryError: any) {
-              console.log(`[Gemini Pass 2] Strict recovery issue for ${keyEntry.name} / ${modelName}.`);
+              console.log(`[OpenAI Pass 2] Strict recovery issue for ${keyEntry.name} / ${modelName}.`);
               lastError = retryError;
             }
           }
 
-          if (isGeminiQuotaError(lastError)) {
+          if (isAiQuotaError(lastError)) {
             sawQuotaOnThisKey = true;
-            console.log(`[Gemini Pass 2] ${keyEntry.name} / ${modelName} quota reached (429) — trying next option.`);
-            continue;
+            console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} quota or rate limit reached (429) — trying next key.`);
+            break;
           }
 
-          console.log(`[Gemini Pass 2] ${keyEntry.name} / ${modelName} issue: ${lastError?.status || "error"} — failing over to next model.`);
+          console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} issue: ${lastError?.status || ""} ${lastError?.message || "error"} — failing over to next model.`);
         }
         if (authFailed) break;
       }
 
       if (sawQuotaOnThisKey) {
         exhaustedKeys.push(keyEntry.name);
-        markGeminiKeyExhausted(keyEntry.name);
-        console.log(`[Gemini Failover] ${keyEntry.name} hit quota limit in Pass 2 — trying next configured key...`);
+        markAiKeyExhausted(keyEntry.name);
+        console.log(`[OpenAI Failover] ${keyEntry.name} hit quota limit in Pass 2 — trying next configured key...`);
       }
     }
 
-    throw lastError || new Error("Failed to generate grounded report with Gemini.");
+    throw lastError || new Error("Failed to generate grounded report with OpenAI.");
   } catch (err: any) {
-    if (exhaustedKeys.length > 0 || isGeminiQuotaError(err)) {
+    if (exhaustedKeys.length > 0 || isAiQuotaError(err)) {
       const quotaMessage = buildQuotaErrorMessage(exhaustedKeys);
-      console.log(`[Gemini Quota] ${quotaMessage}`);
+      console.log(`[OpenAI Quota] ${quotaMessage}`);
       const quotaErr: any = new Error(quotaMessage);
       quotaErr.statusCode = 429;
       throw quotaErr;
     }
-    console.warn(`[Gemini Real-Data Enforcement] Report generation stopped:`, err?.message || err);
+    console.warn(`[Real-Data Enforcement] Report generation stopped:`, err?.message || err);
     const errMsg = String(err?.message || "");
     throw err instanceof Error ? err : new Error(errMsg || "Unable to generate verified real-data report right now. Please retry.");
   }
@@ -1400,7 +1320,7 @@ export interface ChatMessage {
 }
 
 export async function chatAboutReport(report: any, history: ChatMessage[], userMessage: string): Promise<string> {
-  const keyClients = getConfiguredGeminiClients();
+  const keyClients = getConfiguredAiClients();
   const contents = [
     ...history.map(msg => ({
       role: msg.role === "user" ? "user" : "model" as const,
@@ -1414,7 +1334,7 @@ export async function chatAboutReport(report: any, history: ChatMessage[], userM
 
   const { mapSnapshotBase64, ...reportForChat } = report;
 
-  const modelsToTry = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+  const modelsToTry = getModels();
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   let lastError: any = null;
   const exhaustedKeys: string[] = [];
@@ -1428,8 +1348,7 @@ export async function chatAboutReport(report: any, history: ChatMessage[], userM
       for (let attempt = 1; attempt <= attempts; attempt++) {
         try {
           console.log(`[API Research Chat] Attempting chat with ${keyEntry.name} / ${modelName} (Attempt ${attempt}/${attempts})...`);
-          const chatConfig: any = {
-            systemInstruction: `You are the "Report Assistant" for a Brickfour real estate research report (Market Research or Competitor Research across Residential, Industrial, or Commercial property types). The complete generated report is provided below in JSON. It is your ONLY source of truth.
+          const systemPrompt = `You are the "Report Assistant" for a Brickfour real estate research report (Market Research or Competitor Research across Residential, Industrial, or Commercial property types). The complete generated report is provided below in JSON. It is your ONLY source of truth.
 
 === REPORT DATA START ===
 ${JSON.stringify(reportForChat, null, 2)}
@@ -1461,18 +1380,12 @@ ${JSON.stringify(reportForChat, null, 2)}
 ## FORMAT
 - Professional, clear, easy to scan: short headings, bullet points, Markdown tables.
 - If the question is ambiguous, answer for the most likely reading using the report, and mention what else the report contains on that topic.
-- Do not add disclaimers, investment advice, or opinions that are not in the report.`
-          };
-          if (modelName.startsWith("gemini-4-")) {
-            chatConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-          } else {
-            chatConfig.temperature = 0.1;
-          }
+- Do not add disclaimers, investment advice, or opinions that are not in the report.`;
 
-          const response = await keyEntry.client.models.generateContent({
-            model: modelName,
+          const response = await generateOnce(keyEntry.client, modelName, {
             contents,
-            config: chatConfig
+            system: systemPrompt,
+            effort: "low",
           });
 
           if (response.text) {
@@ -1483,13 +1396,13 @@ ${JSON.stringify(reportForChat, null, 2)}
           const errorMsg = String(err.message || err);
           console.log(`[API Research Chat Info] ${keyEntry.name} / ${modelName} attempt ${attempt} had an issue: ${errorMsg}`);
 
-          if (isGeminiAuthError(err)) {
+          if (isAiAuthError(err)) {
             authFailed = true;
-            markGeminiKeyExhausted(keyEntry.name);
+            markAiKeyExhausted(keyEntry.name);
             break;
           }
 
-          if (isGeminiQuotaError(err)) {
+          if (isAiQuotaError(err)) {
             sawQuota = true;
             break;
           }
@@ -1512,7 +1425,7 @@ ${JSON.stringify(reportForChat, null, 2)}
 
     if (sawQuota) {
       exhaustedKeys.push(keyEntry.name);
-      markGeminiKeyExhausted(keyEntry.name);
+      markAiKeyExhausted(keyEntry.name);
       console.log(`[API Research Chat Failover] ${keyEntry.name} hit quota — trying next configured key...`);
     }
   }

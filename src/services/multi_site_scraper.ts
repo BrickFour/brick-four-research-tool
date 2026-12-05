@@ -5,17 +5,16 @@
 //   2. schema.org JSON-LD
 //   3. generic HTML table parser (header-keyword column mapping)
 //   4. text heuristic around "Reserve Price" blocks
-//   5. Gemini AI extraction (HTML text or PDF) when the above yield weak results
+//   5. OpenAI extraction (HTML text or PDF) when the above yield weak results
 // Every result keeps its source URL, listing reference, extraction method and date accessed.
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { Type } from "@google/genai";
 import { AuctionResult, AuctionSource, SiteScrapeReport, AuctionScrapeResponse } from "../types";
 import { fetchPage, htmlToText, stripTags, absoluteUrl, parseInrAmount, parseIndianDate, decodeEntities } from "./web_fetch_util";
 import { parseForeclosureIndiaPage } from "./auction_service";
 import { classifyPropertyCategory, extractBankName, sanitizeTitle, formatInr, formatCountdown } from "./auction_agent";
-import { callGemini, geminiConfigured, safeJsonParse } from "./gemini_helper";
+import { Type, callAI, aiConfigured, safeJsonParse } from "./ai_client";
 
 // ---------------- source registry (persisted) ----------------
 
@@ -308,7 +307,7 @@ function collectLinks(html: string, pageUrl: string): string[] {
 }
 
 async function aiItems(page: { html?: string; bytes?: Buffer; url: string }): Promise<RawItem[]> {
-  if (!geminiConfigured()) return [];
+  if (!aiConfigured()) return [];
   const instructions = `Extract every IMMOVABLE property auction listing (bank / SARFAESI / DRT / ARC / government e-auction) from this content.
 Rules: use ONLY values present in the content — never invent. Skip vehicles, machinery, gold and other movables.
 reservePriceInr and emdInr are rupee numbers (1 lakh = 100000, 1 crore = 10000000). Dates as YYYY-MM-DD.
@@ -324,7 +323,7 @@ detailUrl must be one of the provided links (or empty). Return {"listings": []} 
     contents = `${instructions}\nSource page: ${page.url}\n\nPAGE TEXT:\n${text}\n\nLINKS (text -> url):\n${links.join("\n")}`;
   } else return [];
 
-  const res = await callGemini(contents, { schema: aiSchema, label: "Auction AI Extraction" });
+  const res = await callAI(contents, { schema: aiSchema, label: "Auction AI Extraction" });
   if (!res) return [];
   const parsed = safeJsonParse<{ listings: any[] }>(res.text, { listings: [] });
   return (parsed.listings || [])
@@ -431,7 +430,7 @@ async function scrapeOne(site: AuctionSource, opts: ScrapeOptions): Promise<{ it
       let raws: RawItem[] = [];
       if (page.bytes) {
         raws = useAI === "never" ? [] : await aiItems({ bytes: page.bytes, url: page.finalUrl });
-        if (!raws.length) message = geminiConfigured() ? "PDF notice: no listings extracted" : "PDF notice: AI extraction needs GEMINI_API_KEY";
+        if (!raws.length) message = aiConfigured() ? "PDF notice: no listings extracted" : "PDF notice: AI extraction needs OPENAI_API_KEY";
       } else if (page.html) {
         const html = page.html;
         const adapter = SITE_ADAPTERS.find((a) => a.match.test(page.finalUrl));

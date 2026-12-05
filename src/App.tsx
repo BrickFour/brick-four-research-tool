@@ -590,7 +590,7 @@ export default function App() {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white font-sans">
-              Brickfour Research
+              BrickFour Research
             </h1>
             <p className="text-xs text-teal-100 font-mono">
               BRICKFOUR BOARDROOM STRATEGIC ADVISORY SUITE
@@ -880,7 +880,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleConfirmLocation}
-                            className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                            className="px-3.5 py-1.5 bg-[#039583] hover:brightness-110 active:brightness-95 text-white text-xs font-semibold rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5"
                             id="btn-confirm-location"
                           >
                             <CheckCircle2 size={14} />
@@ -1009,7 +1009,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleGenerate("market")}
-                className="flex-1 px-5 py-3.5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 px-5 py-3.5 bg-[#023b77] hover:brightness-110 active:brightness-95 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 id="btn-generate-market"
                 disabled={isGenerating}
               >
@@ -1019,7 +1019,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleGenerate("competitor")}
-                className="flex-1 px-5 py-3.5 bg-indigo-700 hover:bg-indigo-800 active:bg-indigo-900 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 px-5 py-3.5 bg-[#03687d] hover:brightness-110 active:brightness-95 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 id="btn-generate-competitor"
                 disabled={isGenerating}
               >
@@ -1029,7 +1029,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsAuctionFinderOpen(true)}
-                className="flex-1 px-5 py-3.5 bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 px-5 py-3.5 bg-[#039583] hover:brightness-110 active:brightness-95 text-white rounded-xl font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 id="btn-open-auction-finder"
                 disabled={isGenerating}
               >
@@ -1038,11 +1038,6 @@ export default function App() {
               </button>
             </div>
           </form>
-        </div>
-
-        {/* Simple Footer details */}
-        <div className="pt-6 text-center text-[11px] font-mono text-zinc-400">
-          SECURE INTEGRATION FRAMEWORK v1.0.5 • EST. JULY 2026
         </div>
 
       </main>

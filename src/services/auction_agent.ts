@@ -1,11 +1,4 @@
-import { Type, ThinkingLevel } from "@google/genai";
-import {
-  getGeminiClient,
-  getConfiguredGeminiClients,
-  isGeminiQuotaError,
-  isGeminiAuthError,
-  markGeminiKeyExhausted,
-} from "./llm_service";
+import { Type, callAI, safeJsonParse } from "./ai_client";
 import { AuctionResult, AuctionChatRequest, AuctionChatResponse } from "../types";
 import {
   resolveLocation,
@@ -24,8 +17,6 @@ interface SessionStore {
 const sessionMap = new Map<string, SessionStore>();
 const SESSION_TTL = 30 * 60 * 1000; // 30 minutes
 
-const FALLBACK_MODELS = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
-
 function cleanupSessions() {
   const now = Date.now();
   for (const [key, store] of sessionMap.entries()) {
@@ -33,48 +24,6 @@ function cleanupSessions() {
       sessionMap.delete(key);
     }
   }
-}
-
-async function callGeminiWithFallback(_ai: any, generateOptions: any): Promise<any> {
-  const keyClients = getConfiguredGeminiClients();
-  for (const keyEntry of keyClients) {
-    let sawQuota = false;
-    let authFailed = false;
-    for (const model of FALLBACK_MODELS) {
-      try {
-        const config = { ...(generateOptions.config || {}) };
-        if (model.startsWith("gemini-4-") && !config.tools) {
-          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-        }
-        const res = await keyEntry.client.models.generateContent({
-          ...generateOptions,
-          config,
-          model,
-        });
-        if (res && res.text) {
-          return res;
-        }
-      } catch (err: any) {
-        if (isGeminiAuthError(err)) {
-          authFailed = true;
-          markGeminiKeyExhausted(keyEntry.name);
-          console.log(`[Auction Agent] ${keyEntry.name} auth error — failing over to next key.`);
-          break;
-        }
-        if (isGeminiQuotaError(err)) {
-          sawQuota = true;
-          console.log(`[Auction Agent] ${keyEntry.name} / ${model} quota limit reached.`);
-        } else {
-          console.warn(`[Auction Agent] ${keyEntry.name} / ${model} info:`, err?.message || err);
-        }
-      }
-    }
-    if (sawQuota && !authFailed) {
-      markGeminiKeyExhausted(keyEntry.name);
-      console.log(`[Auction Agent Failover] ${keyEntry.name} exhausted — trying next configured key...`);
-    }
-  }
-  return null;
 }
 
 // Keyword-based classification helper
@@ -255,7 +204,7 @@ const MANDATORY_LEGAL_DISCLAIMER =
   "\n\n*Verify on the bank or e-auction portal before bidding. This is not legal advice or proof of title.*";
 
 /**
- * Smart local rule-based intent parser (used when Gemini API calls fail or return 429)
+ * Smart local rule-based intent parser (used when OpenAI API calls fail or return 429)
  */
 function parseIntentLocally(message: string, hasSession: boolean): any {
   const text = message.toLowerCase();
@@ -434,9 +383,8 @@ export async function processAuctionChat(req: AuctionChatRequest): Promise<Aucti
     needsClarification: false,
   };
 
-  // Step 1: Intent Extraction (Try Gemini first with fallback models, then local parser)
+  // Step 1: Intent Extraction (Try OpenAI first with fallback models, then local parser)
   try {
-    const ai = getGeminiClient();
     const intentPrompt = `You are the AI Intent Parser for Brickfour Property Auction Finder in India.
 Analyze the user's message and current conversation state.
 
@@ -476,16 +424,10 @@ Extract structured search intent parameters:
       required: ["propertyCategory", "isRefinement", "needsClarification"],
     };
 
-    const intentRes = await callGeminiWithFallback(ai, {
-      contents: intentPrompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: intentSchema,
-      },
-    });
+    const intentRes = await callAI(intentPrompt, { schema: intentSchema, label: "Auction Agent" });
 
     if (intentRes && intentRes.text) {
-      intent = JSON.parse(intentRes.text);
+      intent = safeJsonParse<any>(intentRes.text, null) || parseIntentLocally(req.userMessage, !!existingStore);
     } else {
       intent = parseIntentLocally(req.userMessage, !!existingStore);
     }
@@ -738,13 +680,12 @@ Extract structured search intent parameters:
       ).length
     : finalResults.length;
 
-  // Step 6: Text Reply Generation (Guarded against Gemini failures, honest when 0 results)
+  // Step 6: Text Reply Generation (Guarded against AI failures, honest when 0 results)
   let replyText = "";
   if (finalResults.length === 0) {
     replyText = `No live bank property e-auction notices matching "${req.userMessage}" (${effectiveCategory}) were found right now in ${searchLocation} across ForeclosureIndia.com and the official registry.\n\nThis is a real-time check with zero placeholder listings. You can try broadening your category to **All**, searching the wider city (**${searchCity}**), or checking directly on **IBAPI (ibapi.in)** and **Baanknet (baanknet.com)** for newly published notices.`;
   } else {
     try {
-      const ai = getGeminiClient();
       const localityNote =
         searchLocality && searchLocality.toLowerCase() !== searchCity.toLowerCase()
           ? `Of the ${finalResults.length} real active listings shown, ${finalLocalityMatches} are directly inside ${searchLocality} (listed first), and the remaining ${finalResults.length - finalLocalityMatches} are active ${effectiveCategory !== "All" ? effectiveCategory.toLowerCase() + " " : ""}bank auctions across wider ${searchCity} city.`
@@ -772,9 +713,7 @@ ${JSON.stringify(
 
 Write a concise, factual 2-paragraph summary citing ONLY the real banks, localities, and reserve prices listed above. Clearly mention the source (ForeclosureIndia.com / official registry) and how many listings are directly in ${searchLocality || searchCity} vs wider ${searchCity}. Do not invent any unlisted banks or properties.`;
 
-      const summaryRes = await callGeminiWithFallback(ai, {
-        contents: summaryPrompt,
-      });
+      const summaryRes = await callAI(summaryPrompt, { label: "Auction Agent" });
 
       if (summaryRes && summaryRes.text) {
         replyText = summaryRes.text;

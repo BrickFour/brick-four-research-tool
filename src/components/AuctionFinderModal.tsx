@@ -67,7 +67,7 @@ function sourceStatus(s: Pick<AuctionSource, "lastStatus" | "lastCount">): { tex
   if (msg.includes("403") || msg.includes("blocks")) return { text: "Website blocks automatic reading", cls: "bg-rose-50 text-rose-700 border-rose-200" };
   if (msg.includes("javascript") || msg.includes("login")) return { text: "Can't read this page — try a city/search page link", cls: "bg-amber-50 text-amber-800 border-amber-200" };
   if (msg.includes("timed out")) return { text: "Website too slow — try again", cls: "bg-amber-50 text-amber-800 border-amber-200" };
-  if (msg.includes("pdf") && msg.includes("gemini")) return { text: "PDF needs AI key to read", cls: "bg-amber-50 text-amber-800 border-amber-200" };
+  if (msg.includes("pdf") && (msg.includes("openai") || msg.includes("ai extraction"))) return { text: "PDF needs AI key to read", cls: "bg-amber-50 text-amber-800 border-amber-200" };
   if (msg.includes("no auction")) return { text: "No auctions found on this page", cls: "bg-amber-50 text-amber-800 border-amber-200" };
   return { text: s.lastStatus, cls: "bg-amber-50 text-amber-800 border-amber-200" };
 }

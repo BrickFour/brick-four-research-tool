@@ -999,6 +999,23 @@ export default function CompetitorResearchModal({
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={handleDownloadPDF}
+              disabled={isDownloadingPDF}
+              className={`px-4 py-2.5 text-sm font-extrabold text-white bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer ${isDownloadingPDF ? 'opacity-70 cursor-not-allowed' : ''}`}
+              id="pdf-download-btn"
+            >
+              {isDownloadingPDF ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Generating PDF...
+                </>
+              ) : (
+                <>
+                  <Download size={16} /> Download PDF
+                </>
+              )}
+            </button>
             <button onClick={onClose} className="p-1.5 hover:bg-zinc-200 rounded-lg transition-colors text-zinc-600 cursor-pointer">
               <X size={22} />
             </button>
@@ -1018,7 +1035,6 @@ export default function CompetitorResearchModal({
               <span className="text-xs font-bold text-emerald-800 tracking-widest uppercase font-mono bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
                 OFFICIAL COMPETITIVE BRIEFING
               </span>
-              <img src={logoImg} alt="Brickfour Logo" className="h-9 w-auto object-contain" />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
@@ -2014,29 +2030,6 @@ export default function CompetitorResearchModal({
               )}
 
             </div>
-          </div>
-        </div>
-
-        {/* Footer with Big Action Buttons */}
-        <div className="px-8 py-6 bg-zinc-50 border-t-2 border-zinc-200 flex flex-col md:flex-row md:items-center md:justify-end gap-6 shrink-0">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={handleDownloadPDF}
-              disabled={isDownloadingPDF}
-              className={`px-6 py-4 text-base font-extrabold text-white bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-3 cursor-pointer ${isDownloadingPDF ? 'opacity-70 cursor-not-allowed' : ''}`}
-              id="pdf-download-btn"
-            >
-              {isDownloadingPDF ? (
-                <>
-                  <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Generating PDF...
-                </>
-              ) : (
-                <>
-                  <Download size={18} /> Download PDF
-                </>
-              )}
-            </button>
           </div>
         </div>
 

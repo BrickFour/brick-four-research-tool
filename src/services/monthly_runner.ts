@@ -1,6 +1,6 @@
 import cron from "node-cron";
 import { getActiveJobs, markJobSentThisMonth } from "./scheduler_service";
-import { generateReportWithGemini } from "./llm_service";
+import { generateReport } from "./llm_service";
 import { buildMarketResearchPdfBuffer, buildCompetitorResearchPdfBuffer } from "./export_service";
 import { sendReportEmail } from "./email_service";
 
@@ -19,7 +19,7 @@ export async function runDueMonthlyJobs() {
     console.log(`[Monthly Runner] Executing automatic monthly refresh for job: ${job.id} (${job.reportType} at ${job.targetArea})`);
 
     try {
-      const report = await generateReportWithGemini({
+      const report = await generateReport({
         report_type: job.reportType,
         property_type: job.propertyType || "residential",
         target_area: job.targetArea,

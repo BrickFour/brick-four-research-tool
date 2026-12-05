@@ -1,8 +1,9 @@
+import "dotenv/config"; // load .env before anything reads process.env
 import express from "express";
 import path from "path";
 import crypto from "crypto";
 import { createServer as createViteServer } from "vite";
-import { generateReportWithGemini, chatAboutReport } from "./src/services/llm_service";
+import { generateReport, chatAboutReport } from "./src/services/llm_service";
 import { processAuctionChat } from "./src/services/auction_agent";
 import { buildMarketResearchPdfBuffer, buildCompetitorResearchPdfBuffer } from "./src/services/export_service";
 import { addJob } from "./src/services/scheduler_service";
@@ -140,7 +141,7 @@ async function startServer() {
         website_url,
       });
 
-      const report = await generateReportWithGemini({
+      const report = await generateReport({
         report_type: report_type === "competitor_research" ? "competitor_research" : "market_research",
         property_type: propertyType,
         business_name: business_name || "Hearthside Bakery",
@@ -242,7 +243,7 @@ async function startServer() {
       res.setHeader("Content-Type", "application/json");
       if (error?.statusCode === 429 || error?.status === 429) {
         return res.status(429).json({
-          error: error?.message || "Gemini API quota exceeded. Please update your billing-enabled API key in Settings > Secrets.",
+          error: error?.message || "OpenAI API quota or rate limit reached. Please check billing at platform.openai.com.",
         });
       }
       console.error("[API Research Generate Error]:", error);

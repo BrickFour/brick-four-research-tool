@@ -52,7 +52,7 @@ function AutoHeightTextarea({ value, onValueChange, className, ...props }: AutoH
       ref={textareaRef}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
-      className={`w-full resize-none overflow-hidden bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded p-1.5 text-base leading-relaxed text-zinc-800 ${className}`}
+      className={`w-full resize-none overflow-hidden bg-transparent border-none focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded p-1.5 text-sm leading-relaxed text-zinc-800 ${className}`}
       rows={1}
       {...props}
     />
@@ -239,27 +239,45 @@ export default function MarketResearchModal({
         id="market-research-modal-container"
       >
         {/* Header Bar */}
-        <div className="flex items-center justify-between px-8 py-5 bg-zinc-100 border-b-2 border-zinc-200 shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="p-2 bg-white rounded-xl border border-zinc-200 shadow-xs flex items-center justify-center">
-              <img src={logoImg} alt="Brickfour Logo" className="h-9 w-auto object-contain" />
+        <div className="flex items-center justify-between px-8 py-4 bg-zinc-100 border-b-2 border-zinc-200 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="p-1.5 bg-white rounded-lg border border-zinc-200 shadow-xs flex items-center justify-center">
+              <img src={logoImg} alt="Brickfour Logo" className="h-8 w-auto object-contain" />
             </div>
             <div>
-              <span className="text-sm uppercase font-bold tracking-widest text-emerald-800">
+              <span className="text-xs uppercase font-bold tracking-widest text-emerald-800 block">
                 Institutional Micro-Market Research
               </span>
-              <h2 className="text-3xl font-extrabold text-zinc-950 tracking-tight">
+              <h2 className="text-xl font-extrabold text-zinc-950 tracking-tight">
                 Market Research Report
               </h2>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <button 
+            <button
+              onClick={handleDownloadPDF}
+              disabled={isDownloadingPDF}
+              className={`px-4 py-2.5 text-sm font-extrabold text-white bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer ${isDownloadingPDF ? 'opacity-70 cursor-not-allowed' : ''}`}
+              id="pdf-download-btn"
+            >
+              {isDownloadingPDF ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Generating PDF...
+                </>
+              ) : (
+                <>
+                  <Download size={16} />
+                  Download PDF
+                </>
+              )}
+            </button>
+            <button
               onClick={onClose}
-              className="p-2 hover:bg-zinc-200 rounded-xl transition-colors text-zinc-600 hover:text-zinc-950"
+              className="p-1.5 hover:bg-zinc-200 rounded-lg transition-colors text-zinc-600 hover:text-zinc-950 cursor-pointer"
               title="Close report"
             >
-              <X size={28} />
+              <X size={22} />
             </button>
           </div>
         </div>
@@ -269,88 +287,87 @@ export default function MarketResearchModal({
         {/* Content Area & Side Chat Panel */}
         <div className="flex-1 flex overflow-hidden min-h-0 relative">
           {/* Left: Main Report Content */}
-          <div className="flex-1 overflow-y-auto p-10 space-y-12 bg-zinc-50/50">
+          <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-zinc-50/50">
           
           {/* Top Boardroom Branding Sheet */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="border-b border-zinc-200 pb-5 flex items-center justify-between">
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="border-b border-zinc-200 pb-3 flex items-center justify-between">
               <span className="text-xs font-bold text-emerald-800 tracking-widest uppercase font-mono bg-emerald-50 px-3.5 py-1.5 rounded-full border border-emerald-200">
                 OFFICIAL BRIEFING DOCUMENT
               </span>
-              <img src={logoImg} alt="Brickfour Logo" className="h-10 w-auto object-contain" />
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Left Column: Company & Industry */}
               <div className="space-y-6">
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-2">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-2">
                     Company Name
                   </label>
                   <input
                     type="text"
                     value={report.companyName}
                     onChange={(e) => handleTextChange("companyName", e.target.value)}
-                    className="w-full text-2xl font-extrabold text-zinc-950 border-b-2 border-zinc-200 hover:border-zinc-400 focus:border-emerald-600 focus:outline-none pb-2 font-sans transition-all bg-zinc-50/50 px-3 py-1.5 rounded-lg"
+                    className="w-full text-lg font-extrabold text-zinc-950 border-b border-zinc-200 hover:border-zinc-400 focus:border-emerald-600 focus:outline-none pb-2 font-sans transition-all bg-zinc-50/50 px-3 py-1.5 rounded-lg"
                     placeholder="Enter Company Name (Click to edit)"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-2">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-2">
                     Industry / Business Type
                   </label>
                   <input
                     type="text"
                     value={report.industry}
                     onChange={(e) => handleTextChange("industry", e.target.value)}
-                    className="w-full text-lg font-bold text-zinc-800 border-b-2 border-zinc-200 hover:border-zinc-400 focus:border-emerald-600 focus:outline-none pb-2 font-sans transition-all bg-zinc-50/50 px-3 py-1.5 rounded-lg"
+                    className="w-full text-sm font-bold text-zinc-800 border-b border-zinc-200 hover:border-zinc-400 focus:border-emerald-600 focus:outline-none pb-2 font-sans transition-all bg-zinc-50/50 px-3 py-1.5 rounded-lg"
                     placeholder="e.g. Residential Real Estate, Specialty Retail"
                   />
                 </div>
               </div>
 
               {/* Right Column: Metadata Fields */}
-              <div className="grid grid-cols-2 gap-6 bg-zinc-100/80 p-6 rounded-2xl border border-zinc-200">
+              <div className="grid grid-cols-2 gap-3 bg-zinc-50 p-4 rounded-xl border border-zinc-200">
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-1.5">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-1.5">
                     Report Type
                   </label>
-                  <span className="text-base font-extrabold text-emerald-800 font-mono block py-1.5 px-3 bg-white rounded-lg border border-zinc-200">
+                  <span className="text-sm font-extrabold text-emerald-800 block py-1.5 px-3 bg-white rounded-lg border border-zinc-200">
                     {report.reportType}
                   </span>
                 </div>
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-1.5">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-1.5">
                     Date
                   </label>
                   <input
                     type="date"
                     value={report.date}
                     onChange={(e) => handleTextChange("date", e.target.value)}
-                    className="w-full text-base font-bold text-zinc-800 font-mono bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
+                    className="w-full text-sm font-bold text-zinc-800 font-mono bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-1.5">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-1.5">
                     Target Area
                   </label>
                   <input
                     type="text"
                     value={report.targetArea}
                     onChange={(e) => handleTextChange("targetArea", e.target.value)}
-                    className="w-full text-base font-bold text-zinc-800 font-mono bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
+                    className="w-full text-sm font-bold text-zinc-800 font-sans bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
                     placeholder="Enter target area"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs uppercase font-extrabold tracking-wider text-zinc-500 mb-1.5">
+                  <label className="block text-[10px] uppercase font-extrabold tracking-wider text-zinc-400 mb-1.5">
                     Website URL
                   </label>
                   <input
                     type="text"
                     value={report.websiteUrl}
                     onChange={(e) => handleTextChange("websiteUrl", e.target.value)}
-                    className="w-full text-base font-bold text-zinc-800 font-mono bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
+                    className="w-full text-sm font-bold text-zinc-800 font-sans bg-white border border-zinc-300 rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
                     placeholder="e.g. website.com"
                   />
                 </div>
@@ -359,10 +376,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 1. MICRO-MARKET SNAPSHOT */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">1</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">1</span>
                 MICRO-MARKET SNAPSHOT
               </h3>
             </div>
@@ -427,17 +444,17 @@ export default function MarketResearchModal({
               {/* Observations & Positioning */}
               <div className="space-y-6">
                 <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-                  <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">Market Positioning</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-2">Market Positioning</label>
                   <AutoHeightTextarea
                     value={report.microMarketSnapshot.marketPositioning}
                     onValueChange={(val) => handleNestedFieldChange("microMarketSnapshot", "marketPositioning", val)}
-                    className="w-full text-base font-extrabold text-zinc-950 border border-zinc-300 focus:border-emerald-500 focus:outline-none p-3.5 rounded-xl bg-white shadow-sm min-h-[100px] max-h-[220px] overflow-y-auto whitespace-pre-wrap"
+                    className="w-full text-sm font-extrabold text-zinc-950 border border-zinc-300 focus:border-emerald-500 focus:outline-none p-3.5 rounded-xl bg-white shadow-sm min-h-[100px] max-h-[220px] overflow-y-auto whitespace-pre-wrap"
                   />
                 </div>
 
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider">Key Observations</label>
+                    <label className="block text-xs font-bold text-zinc-700">Key Observations</label>
                   </div>
                   <div className="space-y-3">
                     {report.microMarketSnapshot.keyObservations.map((obs, idx) => (
@@ -446,7 +463,7 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={obs}
                           onValueChange={(val) => updateSectionArrayItem("microMarketSnapshot", "keyObservations", idx, null, val)}
-                          className="flex-1 text-base text-zinc-700"
+                          className="flex-1 text-sm text-zinc-700"
                         />
                         <button
                           onClick={() => removeSectionArrayItem("microMarketSnapshot", "keyObservations", idx)}
@@ -476,10 +493,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 2. PROJECT-LEVEL INTELLIGENCE TABLE */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">2</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">2</span>
                 PROJECT-LEVEL INTELLIGENCE TABLE
               </h3>
             </div>
@@ -630,7 +647,7 @@ export default function MarketResearchModal({
             {/* Aggregated Supply Subsection */}
             <div className="bg-zinc-100/60 border-2 border-zinc-200 rounded-2xl p-6 space-y-6">
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-                <h4 className="text-base font-extrabold text-zinc-900 uppercase tracking-wider flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-zinc-900 uppercase tracking-wider flex items-center gap-2">
                   <span>🔢</span> Aggregated Supply (Primary Market Approximation)
                 </h4>
               </div>
@@ -674,10 +691,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 📍 Project Locations Map */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">3</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">3</span>
                 📍 Project Locations Map
               </h3>
             </div>
@@ -696,10 +713,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 4. PRICING BENCHMARKING */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">4</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">4</span>
                 PRICING BENCHMARKING
               </h3>
             </div>
@@ -717,7 +734,7 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={item.category}
                           onValueChange={(val) => updateSectionArrayItem("pricingBenchmarking", "priceSpectrum", idx, "category", val)}
-                          className="text-base text-zinc-700 font-bold"
+                          className="text-sm text-zinc-700 font-bold"
                         />
                       </div>
                       <div className="md:col-span-8 flex items-center gap-2">
@@ -725,7 +742,7 @@ export default function MarketResearchModal({
                           <AutoHeightTextarea
                             value={item.sqftPrice}
                             onValueChange={(val) => updateSectionArrayItem("pricingBenchmarking", "priceSpectrum", idx, "sqftPrice", val)}
-                            className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-base leading-relaxed"
+                            className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-sm leading-relaxed"
                           />
                           <span className="text-xs font-semibold text-zinc-400 ml-1 whitespace-nowrap">₹/sqft (Carpet)</span>
                         </div>
@@ -795,7 +812,7 @@ export default function MarketResearchModal({
                             <AutoHeightTextarea
                               value={item.typicalProduct}
                               onValueChange={(val) => updateSectionArrayItem("pricingBenchmarking", "segmentClassification", idx, "typicalProduct", val)}
-                              className="text-zinc-700 text-base"
+                              className="text-zinc-700 text-sm"
                             />
                           </td>
                           <td className="p-4 text-center">
@@ -824,7 +841,7 @@ export default function MarketResearchModal({
             <div className="bg-zinc-100/60 border-2 border-zinc-200 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
                 <div className="space-y-1">
-                  <h4 className="text-base font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
+                  <h4 className="text-sm font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
                     <span>📊</span> Price Gap Analysis
                   </h4>
                   <p className="text-xs text-zinc-500 font-normal normal-case">
@@ -849,7 +866,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={item.gapPercent}
                       onValueChange={(val) => updateSectionArrayItem("pricingBenchmarking", "priceGapAnalysis", idx, "gapPercent", val)}
-                      className="text-2xl font-black text-indigo-800 bg-transparent font-mono mt-2"
+                      className="text-lg font-black text-indigo-800 bg-transparent font-mono mt-2"
                     />
                   </div>
                 ))}
@@ -871,10 +888,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 5. DEMAND vs SUPPLY ANALYSIS */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">5</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">5</span>
                 DEMAND vs SUPPLY ANALYSIS
               </h3>
             </div>
@@ -892,7 +909,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("demandSupplyAnalysis", "supplyDistribution", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("demandSupplyAnalysis", "supplyDistribution", idx)}
@@ -935,7 +952,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item.insight}
                         onValueChange={(val) => updateSectionArrayItem("demandSupplyAnalysis", "demandIndicators", idx, "insight", val)}
-                        className="mt-2 text-base text-zinc-700 font-medium"
+                        className="mt-2 text-sm text-zinc-700 font-medium"
                       />
                     </div>
                   ))}
@@ -1021,7 +1038,7 @@ export default function MarketResearchModal({
             {/* Key Insights */}
             <div className="bg-amber-100/40 border-2 border-amber-200 p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-amber-200 pb-3">
-                <h4 className="text-base font-extrabold text-amber-900 uppercase tracking-wide flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-amber-900 uppercase tracking-wide flex items-center gap-2">
                   <span>💡</span> Key Insights
                 </h4>
               </div>
@@ -1032,7 +1049,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={insight}
                       onValueChange={(val) => updateSectionArrayItem("demandSupplyAnalysis", "keyInsights", idx, null, val)}
-                      className="flex-1 text-base text-zinc-800 leading-relaxed font-bold"
+                      className="flex-1 text-sm text-zinc-800 leading-relaxed font-bold"
                     />
                     <button
                       onClick={() => removeSectionArrayItem("demandSupplyAnalysis", "keyInsights", idx)}
@@ -1060,10 +1077,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 6. RENTAL & YIELD ANALYSIS */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">6</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">6</span>
                 RENTAL &amp; YIELD ANALYSIS
               </h3>
             </div>
@@ -1081,14 +1098,14 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={item.configuration}
                           onValueChange={(val) => updateSectionArrayItem("rentalYieldAnalysis", "monthlyRent", idx, "configuration", val)}
-                          className="text-base text-zinc-700 font-bold"
+                          className="text-sm text-zinc-700 font-bold"
                         />
                       </div>
                       <div className="md:col-span-8 flex items-start gap-2">
                         <AutoHeightTextarea
                           value={item.rent}
                           onValueChange={(val) => updateSectionArrayItem("rentalYieldAnalysis", "monthlyRent", idx, "rent", val)}
-                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-base leading-relaxed"
+                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-sm leading-relaxed"
                         />
                         <button
                           onClick={() => removeSectionArrayItem("rentalYieldAnalysis", "monthlyRent", idx)}
@@ -1192,7 +1209,7 @@ export default function MarketResearchModal({
             {/* Investor Insight */}
             <div className="bg-zinc-100/60 border-2 border-zinc-200 p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-                <h4 className="text-base font-extrabold text-zinc-900 uppercase tracking-wider flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-zinc-900 uppercase tracking-wider flex items-center gap-2">
                   <span>📌</span> Developer Insight
                 </h4>
               </div>
@@ -1203,7 +1220,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={item}
                       onValueChange={(val) => updateSectionArrayItem("rentalYieldAnalysis", "investorInsight", idx, null, val)}
-                      className="flex-1 text-base text-zinc-700 leading-relaxed font-bold"
+                      className="flex-1 text-sm text-zinc-700 leading-relaxed font-bold"
                     />
                     <button
                       onClick={() => removeSectionArrayItem("rentalYieldAnalysis", "investorInsight", idx)}
@@ -1231,10 +1248,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 7. PRICE TREND ANALYSIS */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">7</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">7</span>
                 PRICE TREND ANALYSIS
               </h3>
             </div>
@@ -1252,14 +1269,14 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={item.period}
                           onValueChange={(val) => updateSectionArrayItem("priceTrendAnalysis", "movement", idx, "period", val)}
-                          className="text-base text-zinc-700 font-bold"
+                          className="text-sm text-zinc-700 font-bold"
                         />
                       </div>
                       <div className="md:col-span-8 flex items-start gap-2">
                         <AutoHeightTextarea
                           value={item.sqftPrice}
                           onValueChange={(val) => updateSectionArrayItem("priceTrendAnalysis", "movement", idx, "sqftPrice", val)}
-                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-base leading-relaxed"
+                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-sm leading-relaxed"
                         />
                         <button
                           onClick={() => removeSectionArrayItem("priceTrendAnalysis", "movement", idx)}
@@ -1292,14 +1309,14 @@ export default function MarketResearchModal({
                           <AutoHeightTextarea
                             value={item.metric}
                             onValueChange={(val) => updateSectionArrayItem("priceTrendAnalysis", "growthMetrics", idx, "metric", val)}
-                            className="text-base text-zinc-700 font-bold"
+                            className="text-sm text-zinc-700 font-bold"
                           />
                         </div>
                         <div className="md:col-span-8 flex items-start gap-2">
                           <AutoHeightTextarea
                             value={item.value}
                             onValueChange={(val) => updateSectionArrayItem("priceTrendAnalysis", "growthMetrics", idx, "value", val)}
-                            className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-indigo-800 text-base leading-relaxed"
+                            className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-indigo-800 text-sm leading-relaxed"
                           />
                           <button
                             onClick={() => removeSectionArrayItem("priceTrendAnalysis", "growthMetrics", idx)}
@@ -1320,11 +1337,11 @@ export default function MarketResearchModal({
                 </div>
 
                 <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-                  <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">Conclusion</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-2">Conclusion</label>
                   <AutoHeightTextarea
                     value={report.priceTrendAnalysis.conclusion}
                     onValueChange={(val) => handleNestedFieldChange("priceTrendAnalysis", "conclusion", val)}
-                    className="w-full text-base font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
+                    className="w-full text-sm font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
                   />
                 </div>
               </div>
@@ -1339,10 +1356,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 8. NEW LAUNCH & PIPELINE RISK */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">8</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">8</span>
                 NEW LAUNCH &amp; PIPELINE RISK
               </h3>
             </div>
@@ -1360,14 +1377,14 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={item.category}
                           onValueChange={(val) => updateSectionArrayItem("newLaunchRisk", "upcomingSupply", idx, "category", val)}
-                          className="text-base text-zinc-700 font-bold"
+                          className="text-sm text-zinc-700 font-bold"
                         />
                       </div>
                       <div className="md:col-span-8 flex items-start gap-2">
                         <AutoHeightTextarea
                           value={item.estimate}
                           onValueChange={(val) => updateSectionArrayItem("newLaunchRisk", "upcomingSupply", idx, "estimate", val)}
-                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-base leading-relaxed"
+                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-sm leading-relaxed"
                         />
                         <button
                           onClick={() => removeSectionArrayItem("newLaunchRisk", "upcomingSupply", idx)}
@@ -1390,21 +1407,21 @@ export default function MarketResearchModal({
               {/* Expected Pricing & General Insight */}
               <div className="space-y-6">
                 <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-                  <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">Expected Pricing</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-2">Expected Pricing</label>
                   <input
                     type="text"
                     value={report.newLaunchRisk.expectedPricing}
                     onChange={(e) => handleNestedFieldChange("newLaunchRisk", "expectedPricing", e.target.value)}
-                    className="w-full text-base font-extrabold text-zinc-950 border border-zinc-300 focus:border-emerald-500 focus:outline-none p-3.5 rounded-xl bg-white shadow-sm"
+                    className="w-full text-sm font-extrabold text-zinc-950 border border-zinc-300 focus:border-emerald-500 focus:outline-none p-3.5 rounded-xl bg-white shadow-sm"
                   />
                 </div>
 
                 <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-                  <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">Insight Summary</label>
+                  <label className="block text-xs font-bold text-zinc-700 mb-2">Insight Summary</label>
                   <AutoHeightTextarea
                     value={report.newLaunchRisk.insight}
                     onValueChange={(val) => handleNestedFieldChange("newLaunchRisk", "insight", val)}
-                    className="w-full text-base font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
+                    className="w-full text-sm font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
                   />
                 </div>
               </div>
@@ -1413,7 +1430,7 @@ export default function MarketResearchModal({
             {/* Impact Assessment */}
             <div className="bg-zinc-100/60 border-2 border-zinc-200 p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-                <h4 className="text-base font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
                   <span>📉</span> Impact Assessment
                 </h4>
               </div>
@@ -1436,7 +1453,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={item.impact}
                       onValueChange={(val) => updateSectionArrayItem("newLaunchRisk", "impactAssessment", idx, "impact", val)}
-                      className="mt-2 text-base text-zinc-700 font-medium"
+                      className="mt-2 text-sm text-zinc-700 font-medium"
                     />
                   </div>
                 ))}
@@ -1458,10 +1475,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 9. DEVELOPER STRATEGY INSIGHTS */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">9</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">9</span>
                 DEVELOPER STRATEGY INSIGHTS (CRITICAL)
               </h3>
             </div>
@@ -1479,7 +1496,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("developerStrategy", "idealConfigurationMix", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("developerStrategy", "idealConfigurationMix", idx)}
@@ -1510,14 +1527,14 @@ export default function MarketResearchModal({
                         <AutoHeightTextarea
                           value={item.segment}
                           onValueChange={(val) => updateSectionArrayItem("developerStrategy", "idealTicketSize", idx, "segment", val)}
-                          className="text-base text-zinc-700 font-bold"
+                          className="text-sm text-zinc-700 font-bold"
                         />
                       </div>
                       <div className="md:col-span-8 flex items-start gap-2">
                         <AutoHeightTextarea
                           value={item.ticketSize}
                           onValueChange={(val) => updateSectionArrayItem("developerStrategy", "idealTicketSize", idx, "ticketSize", val)}
-                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-base leading-relaxed"
+                          className="flex-1 min-w-0 text-left md:text-right font-mono font-black text-zinc-950 text-sm leading-relaxed"
                         />
                         <button
                           onClick={() => removeSectionArrayItem("developerStrategy", "idealTicketSize", idx)}
@@ -1540,18 +1557,18 @@ export default function MarketResearchModal({
 
             {/* Pricing Strategy Textarea */}
             <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-              <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">💸 Pricing Strategy</label>
+              <label className="block text-xs font-bold text-zinc-700 mb-2">💸 Pricing Strategy</label>
               <AutoHeightTextarea
                 value={report.developerStrategy.pricingStrategy}
                 onValueChange={(val) => handleNestedFieldChange("developerStrategy", "pricingStrategy", val)}
-                className="w-full text-base font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
+                className="w-full text-sm font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
               />
             </div>
 
             {/* Differentiation Strategy Table */}
             <div className="bg-zinc-100/60 border-2 border-zinc-200 p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-                <h4 className="text-base font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-zinc-900 uppercase tracking-wide flex items-center gap-2">
                   <span>🚀</span> Differentiation Strategy
                 </h4>
               </div>
@@ -1574,7 +1591,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={item.recommendation}
                       onValueChange={(val) => updateSectionArrayItem("developerStrategy", "differentiationStrategy", idx, "recommendation", val)}
-                      className="mt-2 text-base text-zinc-700 font-medium"
+                      className="mt-2 text-sm text-zinc-700 font-medium"
                     />
                   </div>
                 ))}
@@ -1590,7 +1607,7 @@ export default function MarketResearchModal({
             {/* Avoid List */}
             <div className="bg-red-100/40 border-2 border-red-200 p-6 rounded-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-red-200 pb-3">
-                <h4 className="text-base font-extrabold text-red-900 uppercase tracking-wide flex items-center gap-2">
+                <h4 className="text-sm font-extrabold text-red-900 uppercase tracking-wide flex items-center gap-2">
                   <span>⚠️</span> Avoid (Pitfalls to Circumvent)
                 </h4>
               </div>
@@ -1601,7 +1618,7 @@ export default function MarketResearchModal({
                     <AutoHeightTextarea
                       value={item}
                       onValueChange={(val) => updateSectionArrayItem("developerStrategy", "avoid", idx, null, val)}
-                      className="flex-1 text-base text-zinc-800 leading-relaxed font-bold"
+                      className="flex-1 text-sm text-zinc-800 leading-relaxed font-bold"
                     />
                     <button
                       onClick={() => removeSectionArrayItem("developerStrategy", "avoid", idx)}
@@ -1629,10 +1646,10 @@ export default function MarketResearchModal({
           </div>
 
           {/* 10. FINAL INVESTMENT SUMMARY */}
-          <div className="bg-white border-2 border-zinc-200 rounded-2xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between border-b-2 border-zinc-100 pb-4">
-              <h3 className="text-xl font-extrabold text-zinc-950 flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-sm font-mono font-bold">10</span>
+          <div className="bg-white border border-zinc-200 rounded-xl p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-sm font-extrabold text-zinc-950 flex items-center gap-2">
+                <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">10</span>
                 FINAL INVESTMENT SUMMARY
               </h3>
             </div>
@@ -1640,11 +1657,11 @@ export default function MarketResearchModal({
             <div className="flex flex-col gap-8">
               {/* Final Verdict text editor */}
               <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-200">
-                <label className="block text-xs font-extrabold text-zinc-500 uppercase tracking-wider mb-2">📢 Final Verdict Recommendation</label>
+                <label className="block text-xs font-bold text-zinc-700 mb-2">📢 Final Verdict Recommendation</label>
                 <AutoHeightTextarea
                   value={report.finalInvestmentSummary.finalVerdict || ""}
                   onValueChange={(val) => handleNestedFieldChange("finalInvestmentSummary", "finalVerdict", val)}
-                  className="w-full text-base font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
+                  className="w-full text-sm font-bold text-zinc-800 bg-white border border-zinc-350 focus:border-emerald-500 p-4 rounded-xl shadow-sm"
                   placeholder="Enter a closing synthesis/verdict..."
                 />
               </div>
@@ -1661,7 +1678,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("finalInvestmentSummary", "idealBuyerProfile", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("finalInvestmentSummary", "idealBuyerProfile", idx)}
@@ -1692,7 +1709,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("finalInvestmentSummary", "marketPosition", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("finalInvestmentSummary", "marketPosition", idx)}
@@ -1723,7 +1740,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("finalInvestmentSummary", "keyCatalysts", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("finalInvestmentSummary", "keyCatalysts", idx)}
@@ -1754,7 +1771,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("finalInvestmentSummary", "keyRisks", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("finalInvestmentSummary", "keyRisks", idx)}
@@ -1785,7 +1802,7 @@ export default function MarketResearchModal({
                       <AutoHeightTextarea
                         value={item}
                         onValueChange={(val) => updateSectionArrayItem("finalInvestmentSummary", "strategicTakeaways", idx, null, val)}
-                        className="flex-1 text-base text-zinc-700 font-bold"
+                        className="flex-1 text-sm text-zinc-700 font-bold"
                       />
                       <button
                         onClick={() => removeSectionArrayItem("finalInvestmentSummary", "strategicTakeaways", idx)}
@@ -1832,30 +1849,6 @@ export default function MarketResearchModal({
 
           </div>
 
-        </div>
-
-        {/* Footer with Big Action Buttons */}
-        <div className="px-8 py-6 bg-zinc-50 border-t-2 border-zinc-200 flex flex-col md:flex-row md:items-center md:justify-end gap-6 shrink-0">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={handleDownloadPDF}
-              disabled={isDownloadingPDF}
-              className={`px-6 py-4 text-base font-extrabold text-white bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-3 cursor-pointer ${isDownloadingPDF ? 'opacity-70 cursor-not-allowed' : ''}`}
-              id="pdf-download-btn"
-            >
-              {isDownloadingPDF ? (
-                <>
-                  <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Generating PDF...
-                </>
-              ) : (
-                <>
-                  <Download size={18} />
-                  Download PDF
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
         {/* Floating Chat Widget */}
