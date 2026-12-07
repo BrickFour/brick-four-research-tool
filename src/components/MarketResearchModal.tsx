@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { MarketResearchReport } from "../types";
 import { exportMarketResearchPdf } from "../services/export_service";
+import { getTopCitations } from "../services/citations";
 import { X, FileText, Download, Plus, Trash2, Check, Copy, MessageSquareCode, MessageCircle, Send, Bot, User } from "lucide-react";
 import ReportChatPanel from "./ReportChatPanel";
 import { ProjectLocationsMap } from "./ProjectLocationsMap";
@@ -46,6 +47,21 @@ function AutoHeightTextarea({ value, onValueChange, className, ...props }: AutoH
   useEffect(() => {
     adjustHeight();
   }, [value]);
+
+  // Re-measure when the column width changes (window resize, grid reflow), so wrapped text never leaves stale gaps.
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || typeof ResizeObserver === "undefined") return;
+    let lastWidth = textarea.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.offsetWidth !== lastWidth) {
+        lastWidth = textarea.offsetWidth;
+        adjustHeight();
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <textarea
@@ -651,18 +667,18 @@ export default function MarketResearchModal({
                   <span>🔢</span> Aggregated Supply (Primary Market Approximation)
                 </h4>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {report.projectIntelligence.aggregatedSupply.map((item, idx) => (
-                  <div key={idx} className="bg-white border-2 border-zinc-200 p-4 rounded-xl shadow-sm flex flex-col justify-between group relative hover:border-zinc-300 transition-colors">
+                  <div key={idx} className="bg-white border border-zinc-200 border-l-4 border-l-emerald-600 p-5 rounded-xl shadow-sm flex flex-col justify-start group relative hover:border-zinc-300 transition-colors">
                     <AutoHeightTextarea
                       value={item.metric}
                       onValueChange={(val) => updateSectionArrayItem("projectIntelligence", "aggregatedSupply", idx, "metric", val)}
-                      className="text-xs uppercase font-extrabold tracking-wider text-zinc-500 bg-transparent"
+                      className="font-sans text-xs font-bold uppercase tracking-wide text-emerald-800 bg-transparent leading-snug pr-8"
                     />
                     <AutoHeightTextarea
                       value={item.value}
                       onValueChange={(val) => updateSectionArrayItem("projectIntelligence", "aggregatedSupply", idx, "value", val)}
-                      className="text-lg font-black text-zinc-950 bg-transparent mt-2 font-mono"
+                      className="font-sans text-sm font-medium text-zinc-800 bg-transparent mt-2 leading-relaxed"
                     />
                     <button
                       onClick={() => removeSectionArrayItem("projectIntelligence", "aggregatedSupply", idx)}
@@ -1831,11 +1847,11 @@ export default function MarketResearchModal({
           </div>
 
           {/* 📚 Citations & References */}
-          {report.sources && report.sources.length > 0 && (
+          {getTopCitations(report.sources).length > 0 && (
             <div className="bg-white rounded-2xl border border-zinc-200 p-6 mt-6">
               <h3 className="text-sm font-extrabold text-zinc-500 uppercase tracking-wider mb-4">📚 Citations & References</h3>
               <ol className="space-y-2 text-sm">
-                {report.sources.map((src) => (
+                {getTopCitations(report.sources).map((src) => (
                   <li key={src.id} className="flex gap-2">
                     <span className="text-zinc-400">[{src.id}]</span>
                     <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline break-all">

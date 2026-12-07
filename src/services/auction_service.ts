@@ -347,6 +347,8 @@ export interface LivePortalAuctionItem {
   applicationDeadline: string;
   auctionDateIso: string;
   reservePriceInr: number;
+  /** Earnest Money Deposit in rupees; 0 when the page does not show it. */
+  emdInr: number;
   noticeUrl: string;
   isExactLocalityMatch: boolean;
 }
@@ -398,11 +400,103 @@ function decodeText(raw: string): string {
 
 const NON_REAL_ESTATE_PATTERN = /\b(vehicle|wheeler|car|truck|bus|scooter|motorcycle|bike|auto rickshaw|tractor|machinery|plant\s*&\s*machinery|equipment|gold|jewellery|shares|stocks|movables?)\b/i;
 
+const MONTHS: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+
+/** "24 Dec 2026" -> "2026-12-24" (returns "" when unparseable). */
+function parseDayMonYearToIso(text: string): string {
+  const m = text.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/);
+  if (!m) return "";
+  const mm = MONTHS[m[2].toLowerCase()];
+  return mm ? `${m[3]}-${mm}-${m[1].padStart(2, "0")}` : "";
+}
+
+function rupeesToNumber(text: string): number {
+  return Number((text || "").replace(/[^\d.]/g, "")) || 0;
+}
+
+/**
+ * Current ForeclosureIndia layout (2026): each listing is an <li> card —
+ *   <a href=".../auction/<city>/<id>">Flat in Anekal<span class="sr-only"> listing 2496389</span></a>
+ *   <p>Canara Bank</p>
+ *   <p>Auction 24 Dec 2026, 10:30 am | Apply by 23 Dec 2026</p>
+ *   <p>₹ 33,50,000</p><p>Reserve price</p>
+ *   <p><span>₹ 3,35,000</span> EMD</p>
+ * Note the amount comes BEFORE its "Reserve price" label, and the EMD follows it.
+ */
+function parseForeclosureIndiaCards(html: string, expectedCity: string, isExactLocalityMatch: boolean): LivePortalAuctionItem[] {
+  const results: LivePortalAuctionItem[] = [];
+  const seen = new Set<string>();
+  for (const cardMatch of html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const card = cardMatch[1];
+    const link = card.match(/<a[^>]+href="([^"]*\/auction\/([^/"]+)\/(\d+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const noticeUrl = link[1].trim();
+    const citySlug = link[2].replace(/-/g, " ");
+    const listingId = link[3];
+    if (seen.has(listingId)) continue;
+
+    const propertyDetails = decodeText(link[4].replace(/<span[^>]*sr-only[^>]*>[\s\S]*?<\/span>/gi, ""));
+    if (!propertyDetails || NON_REAL_ESTATE_PATTERN.test(propertyDetails)) continue;
+
+    // Text of each <p>, in order, after the title.
+    const afterTitle = card.slice(card.indexOf(link[0]) + link[0].length);
+    const paras = [...afterTitle.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((p) => decodeText(p[1]));
+
+    const reserveIdx = paras.findIndex((p) => /reserve\s*price/i.test(p));
+    let reservePriceInr = 0;
+    if (reserveIdx >= 0) {
+      // Amount on the label line itself, otherwise the line just before the label.
+      reservePriceInr = rupeesToNumber(paras[reserveIdx].replace(/reserve\s*price/i, ""));
+      if (!reservePriceInr && reserveIdx > 0) reservePriceInr = rupeesToNumber(paras[reserveIdx - 1]);
+    }
+    if (!reservePriceInr) {
+      const firstAmount = paras.find((p) => /₹/.test(p) && !/\bemd\b/i.test(p));
+      reservePriceInr = rupeesToNumber(firstAmount || "");
+    }
+    if (!reservePriceInr) continue;
+
+    const emdPara = paras.find((p) => /\bemd\b|earnest/i.test(p)) || "";
+    const emdInr = rupeesToNumber(emdPara.replace(/\bemd\b|earnest money( deposit)?/gi, ""));
+
+    const datePara = paras.find((p) => /auction\s+\d/i.test(p) || /apply\s+by/i.test(p)) || "";
+    const auctionDateIso = parseDayMonYearToIso(datePara.match(/auction\s+([^|]+)/i)?.[1] || "");
+    const applicationDeadline = parseDayMonYearToIso(datePara.match(/apply\s+by\s+([^|]+)/i)?.[1] || "");
+
+    // The institution is the first <p> that is not a date / amount / label line.
+    const institutionName =
+      paras.find((p) => p && !/₹|reserve\s*price|\bemd\b|auction\s+\d|apply\s+by/i.test(p)) || "";
+
+    const rowCity = expectedCity || citySlug;
+    const inMatch = propertyDetails.match(/\bin\s+(.+)$/i);
+    const locality = inMatch ? inMatch[1].trim() : rowCity;
+
+    seen.add(listingId);
+    results.push({
+      listingId,
+      institutionName,
+      propertyDetails,
+      locality,
+      city: rowCity,
+      applicationDeadline,
+      auctionDateIso,
+      reservePriceInr,
+      emdInr,
+      noticeUrl,
+      isExactLocalityMatch,
+    });
+  }
+  return results;
+}
+
 export function parseForeclosureIndiaPage(
   html: string,
   expectedCity: string,
   isExactLocalityMatch: boolean
 ): LivePortalAuctionItem[] {
+  const cards = parseForeclosureIndiaCards(html, expectedCity, isExactLocalityMatch);
+  if (cards.length > 0) return cards;
+
+  // Legacy table layout.
   const theadRaw = html.match(/<thead[\s\S]*?<\/thead>/i)?.[0] || "";
   const theadText = decodeText(theadRaw).toLowerCase();
 
@@ -463,6 +557,7 @@ export function parseForeclosureIndiaPage(
       applicationDeadline: parseDdmmyyyyToIso(applicationDeadline),
       auctionDateIso,
       reservePriceInr,
+      emdInr: 0,
       noticeUrl,
       isExactLocalityMatch,
     });

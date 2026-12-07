@@ -111,6 +111,7 @@ function foreclosureIndiaAdapter(html: string, pageUrl: string): RawItem[] {
     address: i.locality && i.city && i.locality.toLowerCase() !== i.city.toLowerCase() ? `${i.locality}, ${i.city}` : i.city || i.locality,
     city: i.city,
     reservePrice: i.reservePriceInr,
+    emd: i.emdInr || undefined,
     auctionDate: i.auctionDateIso,
     lastDateOfBid: i.applicationDeadline || undefined,
     listingReference: i.listingId,
@@ -240,8 +241,15 @@ function textItems(html: string): RawItem[] {
     if (!/reserve\s*price/i.test(line)) return;
     const window = lines.slice(Math.max(0, i - 6), i + 7);
     const blockText = window.join(" | ");
-    const priceSrc = line.replace(/.*reserve\s*price\s*[:\-]?/i, "") || lines[i + 1] || "";
-    const price = parseInrAmount(priceSrc) || parseInrAmount(lines[i + 1] || "");
+    // Amount on the label line itself; otherwise the neighbouring line — but never an EMD line
+    // (many card layouts print "₹ 33,50,000 / Reserve price / ₹ 3,35,000 EMD").
+    const isEmdLine = (l: string) => /\bemd\b|earnest/i.test(l);
+    const prev = lines[i - 1] || "";
+    const next = lines[i + 1] || "";
+    const price =
+      parseInrAmount(line.replace(/.*reserve\s*price\s*[:\-]?/i, "")) ||
+      (!isEmdLine(next) ? parseInrAmount(next) : 0) ||
+      (!isEmdLine(prev) ? parseInrAmount(prev) : 0);
     if (price < 10000) return;
     const emdLine = window.find((l) => /\bemd\b|earnest/i.test(l)) || "";
     const dateLine = window.find((l) => /auction\s*(date|on)|date\s*of\s*auction/i.test(l)) || "";

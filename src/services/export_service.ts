@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import fileSaver from "file-saver";
 const saveAs = (fileSaver as any).saveAs || fileSaver;
 import { MarketResearchReport, CompetitorResearchReport } from "../types";
+import { getTopCitations } from "./citations";
 import { NOTO_SANS_BASE64 } from "../assets/fonts/noto_sans_base64";
 import { SYNC_AI_LOGO_BASE64 } from "../assets/images/logo_base64";
 
@@ -852,7 +853,8 @@ export function buildMarketResearchPdfDoc(report: MarketResearchReport): jsPDF {
   }
 
   // Add Citations & References
-  if (report.sources && report.sources.length > 0) {
+  const topCitations = getTopCitations(report.sources);
+  if (topCitations.length > 0) {
     const pageHeight = doc.internal.pageSize.getHeight();
     doc.addPage();
     let y = 20;
@@ -864,13 +866,14 @@ export function buildMarketResearchPdfDoc(report: MarketResearchReport): jsPDF {
 
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(9);
-    report.sources.forEach((src) => {
-      if (y > pageHeight - 20) { doc.addPage(); y = 20; }
+    topCitations.forEach((src) => {
+      const titleLines: string[] = doc.splitTextToSize(src.title, 170);
+      if (y + titleLines.length * 5 > pageHeight - 20) { doc.addPage(); y = 20; }
       doc.setTextColor(100, 116, 139);
       doc.text(`[${src.id}]`, 15, y);
       doc.setTextColor(5, 150, 105);
-      doc.textWithLink(src.title, 25, y, { url: src.url });
-      y += 7;
+      titleLines.forEach((line, i) => doc.textWithLink(line, 25, y + i * 5, { url: src.url }));
+      y += titleLines.length * 5 + 3;
     });
     currentY = y;
   }
@@ -1624,7 +1627,8 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   runAutoTable(doc, ["Operational Area", "Management Recommendation", "Reasoning / Logic", "Priority Level"], recommendationRows, currentY, accentColor, hasNotoSans);
 
   // Add Citations & References
-  if (report.sources && report.sources.length > 0) {
+  const topCitations = getTopCitations(report.sources);
+  if (topCitations.length > 0) {
     const pageHeight = doc.internal.pageSize.getHeight();
     doc.addPage();
     let y = 20;
@@ -1636,13 +1640,14 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
 
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(9);
-    report.sources.forEach((src) => {
-      if (y > pageHeight - 20) { doc.addPage(); y = 20; }
+    topCitations.forEach((src) => {
+      const titleLines: string[] = doc.splitTextToSize(src.title, 170);
+      if (y + titleLines.length * 5 > pageHeight - 20) { doc.addPage(); y = 20; }
       doc.setTextColor(100, 116, 139);
       doc.text(`[${src.id}]`, 15, y);
       doc.setTextColor(5, 150, 105);
-      doc.textWithLink(src.title, 25, y, { url: src.url });
-      y += 7;
+      titleLines.forEach((line, i) => doc.textWithLink(line, 25, y + i * 5, { url: src.url }));
+      y += titleLines.length * 5 + 3;
     });
   }
 

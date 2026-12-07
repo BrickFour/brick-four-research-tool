@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { CompetitorResearchReport } from "../types";
 import { exportCompetitorResearchPdf } from "../services/export_service";
+import { getTopCitations } from "../services/citations";
 import {
   X, Users, Download, Plus, Trash2, Check, Copy, Shield, Compass, Info,
   TrendingUp, TrendingDown, Target, Award, MapPin, Building2, Briefcase, FileText,
@@ -2013,11 +2014,11 @@ export default function CompetitorResearchModal({
               </div>
 
               {/* 📚 Citations & References */}
-              {report.sources && report.sources.length > 0 && (
+              {getTopCitations(report.sources).length > 0 && (
                 <div className="bg-white rounded-2xl border border-zinc-200 p-6 mt-6">
                   <h3 className="text-sm font-extrabold text-zinc-500 uppercase tracking-wider mb-4">📚 Citations & References</h3>
                   <ol className="space-y-2 text-sm">
-                    {report.sources.map((src) => (
+                    {getTopCitations(report.sources).map((src) => (
                       <li key={src.id} className="flex gap-2">
                         <span className="text-zinc-400">[{src.id}]</span>
                         <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:underline break-all">
