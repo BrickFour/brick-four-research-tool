@@ -861,12 +861,15 @@ interface CompetitorResearchModalProps {
   report: CompetitorResearchReport;
   onClose: () => void;
   onUpdate: (updated: CompetitorResearchReport) => void;
+  /** Shown for saved (cached) reports: runs a fresh AI generation. */
+  onRegenerate?: () => void;
 }
 
 export default function CompetitorResearchModal({
   report: initialReport,
   onClose,
   onUpdate,
+  onRegenerate,
 }: CompetitorResearchModalProps) {
   const [report, setReport] = useState<CompetitorResearchReport>(initialReport);
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
@@ -1000,6 +1003,24 @@ export default function CompetitorResearchModal({
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {(report as any).cached && onRegenerate && (
+              <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl" title="This report was reused from an earlier run, so it used no AI credits.">
+                <span>
+                  Saved report
+                  {(report as any).cachedAt ? ` from ${new Date((report as any).cachedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}
+                </span>
+                <button
+                  onClick={() => {
+                    if (window.confirm("Generate a fresh report? This uses AI credits and replaces the saved one (unsaved edits here will be lost).")) onRegenerate();
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
+                  id="regenerate-report-btn"
+                >
+                  <RefreshCw size={13} />
+                  Regenerate
+                </button>
+              </div>
+            )}
             <button
               onClick={handleDownloadPDF}
               disabled={isDownloadingPDF}

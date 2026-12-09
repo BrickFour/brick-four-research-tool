@@ -445,7 +445,8 @@ export default function App() {
     }
   };
 
-  const executeGenerate = (type: "market" | "competitor", confirmedTargetArea: string) => {
+  const executeGenerate = (type: "market" | "competitor", confirmedTargetArea: string, regenerate = false) => {
+    if (isGenerating) return; // never start a second paid run while one is in progress
     setGenerationType(type);
     setIsGenerating(true);
     setApiError(null);
@@ -463,6 +464,7 @@ export default function App() {
         propertyType: formData.propertyType || "residential",
         website_url: formData.websiteUrl,
         report_date: formData.date,
+        regenerate,
       }),
     })
       .then(async (res) => {
@@ -1090,6 +1092,11 @@ export default function App() {
             report={marketReport}
             onClose={() => setActiveModal(null)}
             onUpdate={(updated) => setMarketReport(updated)}
+            onRegenerate={() => {
+              const area = (marketReport as any).targetArea || formData.targetArea.trim();
+              setActiveModal(null);
+              executeGenerate("market", area, true);
+            }}
           />
         )}
       </AnimatePresence>
@@ -1101,6 +1108,11 @@ export default function App() {
             report={competitorReport}
             onClose={() => setActiveModal(null)}
             onUpdate={(updated) => setCompetitorReport(updated)}
+            onRegenerate={() => {
+              const area = (competitorReport as any).targetArea || formData.targetArea.trim();
+              setActiveModal(null);
+              executeGenerate("competitor", area, true);
+            }}
           />
         )}
       </AnimatePresence>

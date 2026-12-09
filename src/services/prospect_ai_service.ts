@@ -5,7 +5,7 @@
 // and carries a source + date, suggestions are never auto-applied over analyst inputs.
 import { Prospect, AIResearchResult, RATE_CLASSIFICATIONS, RateClassification, RiskRating } from "../prospect/types";
 import { uid, todayIso } from "../prospect/defaults";
-import { Type, callAI, aiConfigured, safeJsonParse } from "./ai_client";
+import { Type, callAI, aiConfigured, safeJsonParse, envLimit } from "./ai_client";
 import { fetchPage, htmlToText } from "./web_fetch_util";
 
 const researchSchema = {
@@ -187,7 +187,7 @@ Research and report, citing sources:
 6. Land-use, zoning, possession, title or access concerns that are publicly known for this property or area.
 Rules: Do NOT invent numbers, areas, coordinates, permissions, possession or auction status. If something is not found, say "not found". Asking prices are not transaction prices.`;
 
-  const pass1 = await callAI(researchPrompt, { search: true, label: "Prospect Research" });
+  const pass1 = await callAI(researchPrompt, { search: true, label: "Prospect Research", maxSearchCalls: envLimit("OPENAI_MAX_SEARCH_CALLS", 10) });
   const groundedText = pass1?.text || "";
   const sources = pass1?.sources || [];
 

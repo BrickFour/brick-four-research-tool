@@ -331,7 +331,7 @@ detailUrl must be one of the provided links (or empty). Return {"listings": []} 
     contents = `${instructions}\nSource page: ${page.url}\n\nPAGE TEXT:\n${text}\n\nLINKS (text -> url):\n${links.join("\n")}`;
   } else return [];
 
-  const res = await callAI(contents, { schema: aiSchema, label: "Auction AI Extraction" });
+  const res = await callAI(contents, { schema: aiSchema, label: "Auction AI Extraction", cheap: true });
   if (!res) return [];
   const parsed = safeJsonParse<{ listings: any[] }>(res.text, { listings: [] });
   return (parsed.listings || [])

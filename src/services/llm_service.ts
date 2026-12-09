@@ -13,10 +13,34 @@ import {
   buildQuotaErrorMessage,
   safeJsonParse,
   fillFromSchema,
+  isAiTimeoutError,
+  isAiRateLimitError,
+  aiErrorCode,
+  waitForRateLimit,
+  AiTimeoutError,
+  envLimit,
+  sumUsage,
+  type AiUsage,
 } from "./ai_client";
 
 const searchToolCooldown = new Map<string, number>();
-const SEARCH_TOOL_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown for web_search 429s
+const SEARCH_TOOL_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown for web_search billing-quota 429s
+const SEARCH_RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 1 minute after a per-minute rate limit
+
+/** Runs `fn`; on a per-minute rate limit (refused requests are not billed) waits as OpenAI asks and runs it again. */
+async function withRateLimitWait<T>(fn: () => Promise<T>, label: string, waits = 1): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      if (isAiRateLimitError(err) && i < waits) {
+        await waitForRateLimit(err, label);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
 
 // Structured Output Schema for Institutional Real Estate Market Research Report
 export const marketResearchResponseSchema = {
@@ -1015,10 +1039,10 @@ export function getSchema(
   return cloned;
 }
 
-/** Number of parallel section groups for report writing (OPENAI_REPORT_PARALLEL, default 3, 1 = single call). */
+/** Number of parallel section groups for report writing (OPENAI_REPORT_PARALLEL, default 2, 1 = single call). */
 function reportParallelGroups(): number {
-  const n = Number(process.env.OPENAI_REPORT_PARALLEL || 3);
-  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), 6) : 3;
+  const n = Number(process.env.OPENAI_REPORT_PARALLEL || 2);
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), 6) : 2;
 }
 
 /**
@@ -1070,6 +1094,7 @@ export async function generateReport(params: ReportParams): Promise<any> {
   } = params;
 
   const exhaustedKeys: string[] = [];
+  let billingQuotaSeen = false; // true once a real billing-quota 429 (not a per-minute rate limit) is seen
 
   try {
     const initialClients = getConfiguredAiClients();
@@ -1098,15 +1123,19 @@ export async function generateReport(params: ReportParams): Promise<any> {
       });
     }
 
-    let finalResponseText = "";
     let groundingContext = "";
     const sources: { id: number; title: string; url: string }[] = [];
+    const usageLog: Array<AiUsage | undefined> = [];
 
     const modelsToTry = getModels();
+    // Caps (set to 0 in .env to remove): web searches in the research step, output tokens per section call.
+    const maxSearchCalls = envLimit("OPENAI_MAX_SEARCH_CALLS", 10);
+    const maxOutputTokens = envLimit("OPENAI_MAX_OUTPUT_TOKENS", 8000);
 
     console.log(`[OpenAI Pass 1] Performing live web-search research for ${property_type} in "${target_area}" (available keys: ${initialClients.map((c) => c.name).join(" -> ")})...`);
     const researchPrompt = getResearchPrompt(property_type, target_area);
     let pass1Succeeded = false;
+    let pass1TimedOut = false;
     const pass1Start = Date.now();
 
     const nowTs = Date.now();
@@ -1116,13 +1145,21 @@ export async function generateReport(params: ReportParams): Promise<any> {
 
     for (const keyEntry of searchEligibleClients) {
       let sawSearchQuotaOnThisKey = false;
+      let searchRateLimitedOnly = false;
 
       for (const searchModel of getSearchModels()) {
         try {
-          const research = await generateOnce(keyEntry.client, searchModel, {
-            contents: researchPrompt,
-            search: true,
-          });
+          const research = await withRateLimitWait(
+            () =>
+              generateOnce(keyEntry.client, searchModel, {
+                contents: researchPrompt,
+                search: true,
+                maxSearchCalls,
+                step: "report:research",
+              }),
+            "OpenAI Pass 1"
+          );
+          usageLog.push(research.usage);
           research.sources.forEach((src) => {
             if (!sources.some((x) => x.url === src.url)) {
               sources.push({ id: sources.length + 1, title: src.title, url: src.url });
@@ -1135,6 +1172,12 @@ export async function generateReport(params: ReportParams): Promise<any> {
             break;
           }
         } catch (pass1Err: any) {
+          if (isAiTimeoutError(pass1Err)) {
+            // May already be billed: don't re-run the search on another model; use the free live grounding below.
+            pass1TimedOut = true;
+            console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} timed out — not retrying (it may already be charged); using live web grounding.`);
+            break;
+          }
           if (isAiAuthError(pass1Err)) {
             markAiKeyExhausted(keyEntry.name);
             console.log(`[OpenAI Failover] ${keyEntry.name} failed auth check — switching to next key if configured.`);
@@ -1142,19 +1185,20 @@ export async function generateReport(params: ReportParams): Promise<any> {
           }
           if (isAiQuotaError(pass1Err)) {
             sawSearchQuotaOnThisKey = true;
-            console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} quota or rate limit reached (429) — will use live server web grounding if needed.`);
+            searchRateLimitedOnly = isAiRateLimitError(pass1Err);
+            console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} quota or rate limit reached (${aiErrorCode(pass1Err)}) — will use live server web grounding if needed.`);
             break;
           }
           console.log(`[OpenAI Pass 1] ${keyEntry.name} / ${searchModel} web search issue: ${pass1Err?.status || ""} ${pass1Err?.message || "error"}`);
         }
       }
 
-      if (pass1Succeeded) {
+      if (pass1Succeeded || pass1TimedOut) {
         break;
       }
 
       if (sawSearchQuotaOnThisKey) {
-        searchToolCooldown.set(keyEntry.name, Date.now() + SEARCH_TOOL_COOLDOWN_MS);
+        searchToolCooldown.set(keyEntry.name, Date.now() + (searchRateLimitedOnly ? SEARCH_RATE_LIMIT_COOLDOWN_MS : SEARCH_TOOL_COOLDOWN_MS));
       }
     }
 
@@ -1171,17 +1215,12 @@ export async function generateReport(params: ReportParams): Promise<any> {
       console.log(`[Live Web Grounding] Collected ${liveGrounding.articleCount} live news articles and ${sources.length} total clickable sources for "${target_area}".`);
     }
 
-    const runGeneration = async (
-      aiClient: any,
-      extraInstruction = "",
-      modelName = modelsToTry[0]
-    ) => {
-      const sourcesListText =
-        sources.length > 0
-          ? `\n<VERIFIED_WEB_SOURCES>\n${sources.map((s) => `[${s.id}] ${s.title} (${s.url})`).join("\n")}\n</VERIFIED_WEB_SOURCES>`
-          : "\n<VERIFIED_WEB_SOURCES>\nNo external web listings found for this location.\n</VERIFIED_WEB_SOURCES>";
+    const sourcesListText =
+      sources.length > 0
+        ? `\n<VERIFIED_WEB_SOURCES>\n${sources.map((s) => `[${s.id}] ${s.title} (${s.url})`).join("\n")}\n</VERIFIED_WEB_SOURCES>`
+        : "\n<VERIFIED_WEB_SOURCES>\nNo external web listings found for this location.\n</VERIFIED_WEB_SOURCES>";
 
-      const combinedPrompt = `${prompt}
+    const fullPrompt = `${prompt}
 
 STRICT GROUNDING REQUIREMENT:
 You MUST rely ONLY on real-world, verifiable projects, developers, and market rates grounded in <GROUNDED_RESEARCH_CONTEXT> below.
@@ -1193,36 +1232,76 @@ ONLY when BOTH "${target_area}" AND its surrounding district have 0 live real-es
 ${groundingContext}
 </GROUNDED_RESEARCH_CONTEXT>${sourcesListText}`;
 
-      const fullPrompt = extraInstruction ? `${combinedPrompt}\n\n${extraInstruction}` : combinedPrompt;
-      // Write the report's sections in parallel groups: one call per group, all sharing the same
-      // grounded research, then merge. Output length dominates latency, so this cuts writing time ~3x.
-      const groups = splitSchemaIntoGroups(schema, reportParallelGroups());
-      const parts = await Promise.all(
-        groups.map((group) => {
-          const sectionNote =
-            groups.length > 1
-              ? `\n\nOUTPUT SCOPE: This call writes ONLY these report sections: ${Object.keys(group.properties).join(", ")}. The other sections are written in parallel by separate calls from the same research, so give these sections your full, complete detail.`
-              : "";
-          // Low reasoning effort keeps large JSON reports fast and avoids proxy timeouts.
-          return generateOnce(aiClient, modelName, { contents: fullPrompt + sectionNote, schema: group, strict: true, effort: "low" });
-        })
-      );
-      const merged: any = {};
-      for (const part of parts) {
-        const obj = safeJsonParse<any>(part.text, null);
-        if (!obj || typeof obj !== "object") throw new SyntaxError("Model returned invalid JSON for a report section group");
-        Object.assign(merged, obj);
+    // The report's sections are written in parallel groups: one call per group, all sharing the same
+    // grounded research, then merged. Output length dominates latency, so this cuts writing time ~3x.
+    // Finished groups are kept, so a failure (bad JSON, model error, key failover) only re-runs the
+    // groups that actually failed instead of paying for the whole report again.
+    const groups = splitSchemaIntoGroups(schema, reportParallelGroups());
+    const doneGroups = new Map<number, any>();
+    const STRICT_JSON_NOTE = "Return ONLY valid JSON conforming exactly to the requested schema. No markdown formatting, no code fences.";
+
+    const writeGroup = async (aiClient: any, modelName: string, index: number) => {
+      const group = groups[index];
+      const sectionNote =
+        groups.length > 1
+          ? `\n\nOUTPUT SCOPE: This call writes ONLY these report sections: ${Object.keys(group.properties).join(", ")}. The other sections are written in parallel by separate calls from the same research, so give these sections your full, complete detail.`
+          : "";
+      const step = `report:write${groups.length > 1 ? `:${index + 1}/${groups.length}` : ""}`;
+      const call = (extra: string, cap: number | undefined, stepName: string) =>
+        // Low reasoning effort keeps large JSON reports fast and avoids proxy timeouts.
+        generateOnce(aiClient, modelName, {
+          contents: fullPrompt + sectionNote + extra,
+          schema: group,
+          strict: true,
+          effort: "low",
+          maxOutputTokens: cap,
+          step: stepName,
+        });
+
+      let part = await call("", maxOutputTokens, step);
+      usageLog.push(part.usage);
+      let obj = safeJsonParse<any>(part.text, null);
+      if (!obj || typeof obj !== "object") {
+        // Retry this section only, once. If it was cut off by the output cap, give it twice the room.
+        const cap = part.truncated && maxOutputTokens ? maxOutputTokens * 2 : maxOutputTokens;
+        console.log(
+          part.truncated
+            ? `[OpenAI Retry] Section group ${index + 1} hit max_output_tokens=${maxOutputTokens} — retrying this group only with ${cap}. Consider raising OPENAI_MAX_OUTPUT_TOKENS.`
+            : `[OpenAI Retry] Section group ${index + 1} returned invalid JSON — retrying this group only with stricter formatting instructions...`
+        );
+        part = await call(`\n\n${STRICT_JSON_NOTE}`, cap, `${step}:retry`);
+        usageLog.push(part.usage);
+        obj = safeJsonParse<any>(part.text, null);
       }
+      if (!obj || typeof obj !== "object") throw new SyntaxError(`Model returned invalid JSON for report section group ${index + 1}`);
+      doneGroups.set(index, obj);
+    };
+
+    /**
+     * Writes every group not finished yet. In parallel by default (fast); one at a time after a
+     * rate limit, so the remaining calls stay under the per-minute token limit.
+     * Throws the first failure after the others have settled.
+     */
+    const runGeneration = async (aiClient: any, modelName: string, sequential = false) => {
+      const pending = groups.map((_, i) => i).filter((i) => !doneGroups.has(i));
+      if (sequential) {
+        for (const i of pending) await writeGroup(aiClient, modelName, i);
+      } else {
+        const results = await Promise.allSettled(pending.map((i) => writeGroup(aiClient, modelName, i)));
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+        if (failed) throw failed.reason;
+      }
+
+      const merged: any = {};
+      groups.forEach((_, i) => Object.assign(merged, doneGroups.get(i)));
       // Restore the schema's section order (groups finish in any order).
       const ordered: any = {};
       for (const k of Object.keys(schema.properties || {})) if (k in merged) ordered[k] = merged[k];
       Object.assign(ordered, merged);
-      return { text: JSON.stringify(ordered), sources: [] as any[] };
+      return ordered;
     };
 
-    const parseAndFormatResponse = (text: string) => {
-      const parsed = safeJsonParse<any>(text, null);
-      if (!parsed || typeof parsed !== "object") throw new SyntaxError("Model returned invalid JSON");
+    const formatReport = (parsed: any) => {
       // Guarantee every section the UI renders exists, so a partial reply can never blank the page.
       const report = fillFromSchema(schema, parsed);
       if (report_type === "competitor_research" && report.competitorProfiles) {
@@ -1239,70 +1318,84 @@ ${groundingContext}
       return report;
     };
 
+    const logReportTotal = (outcome: string) => {
+      const t = sumUsage(usageLog);
+      console.log(
+        `[AI usage] report total (${outcome}) type=${report_type}/${property_type} area="${target_area}" calls=${t.calls} ` +
+          `in=${t.inputTokens} (cached=${t.cachedInputTokens}) out=${t.outputTokens} (reasoning=${t.reasoningTokens}) searches=${t.searchCalls}`
+      );
+    };
+
     let lastError: any = null;
     const pass2Clients = getConfiguredAiClients();
 
-    for (const keyEntry of pass2Clients) {
-      let sawQuotaOnThisKey = false;
-      let authFailed = false;
+    try {
+      for (const keyEntry of pass2Clients) {
+        let sawQuotaOnThisKey = false;
+        let authFailed = false;
 
-      for (const modelName of modelsToTry) {
-        try {
-          console.log(`[OpenAI Pass 2] Synthesizing grounded report with ${keyEntry.name} / ${modelName}...`);
-          const pass2Start = Date.now();
-          const response = await runGeneration(keyEntry.client, "", modelName);
-          console.log(`[OpenAI Pass 2] ${modelName} finished in ${((Date.now() - pass2Start) / 1000).toFixed(1)}s (${response.text.length} chars).`);
-          finalResponseText = response.text || "";
-          return parseAndFormatResponse(finalResponseText);
-        } catch (error: any) {
-          lastError = error;
-
-          if (isAiAuthError(error)) {
-            authFailed = true;
-            markAiKeyExhausted(keyEntry.name);
-            console.log(`[OpenAI Failover] ${keyEntry.name} failed auth in Pass 2 — switching to next key...`);
-            break;
-          }
-
-          const isJsonError = error instanceof SyntaxError || String(error?.message || "").includes("JSON");
-          if (isJsonError) {
-            console.log(`[OpenAI Retry] JSON parsing failed. Retrying ${keyEntry.name} / ${modelName} with stricter formatting instructions...`);
-            try {
-              const retryResponse = await runGeneration(
-                keyEntry.client,
-                "Return ONLY valid JSON conforming exactly to the requested schema. No markdown formatting, no code fences.",
-                modelName
-              );
-              finalResponseText = retryResponse.text || "";
-              return parseAndFormatResponse(finalResponseText);
-            } catch (retryError: any) {
-              console.log(`[OpenAI Pass 2] Strict recovery issue for ${keyEntry.name} / ${modelName}.`);
-              lastError = retryError;
+        for (const modelName of modelsToTry) {
+          try {
+            console.log(`[OpenAI Pass 2] Synthesizing grounded report with ${keyEntry.name} / ${modelName} (${groups.length - doneGroups.size}/${groups.length} section groups to write)...`);
+            const pass2Start = Date.now();
+            let parsed: any;
+            // On a per-minute rate limit (refused calls are not billed): wait as OpenAI asks, then write
+            // only the unfinished section groups, one at a time. Finished groups are never re-sent.
+            for (let rateLimitWaits = 0; ; rateLimitWaits++) {
+              try {
+                parsed = await runGeneration(keyEntry.client, modelName, rateLimitWaits > 0);
+                break;
+              } catch (genErr: any) {
+                if (!isAiRateLimitError(genErr) || rateLimitWaits >= 2) throw genErr;
+                console.log(`[OpenAI Pass 2] ${groups.length - doneGroups.size}/${groups.length} section group(s) still to write after a rate limit.`);
+                await waitForRateLimit(genErr, "OpenAI Pass 2");
+              }
             }
-          }
+            console.log(`[OpenAI Pass 2] ${modelName} finished in ${((Date.now() - pass2Start) / 1000).toFixed(1)}s.`);
+            return formatReport(parsed);
+          } catch (error: any) {
+            lastError = error;
 
-          if (isAiQuotaError(lastError)) {
-            sawQuotaOnThisKey = true;
-            console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} quota or rate limit reached (429) — trying next key.`);
-            break;
-          }
+            if (isAiTimeoutError(error)) {
+              // A timed-out call may already be billed: stop instead of paying for it again on another model / key.
+              throw new AiTimeoutError("this report");
+            }
 
-          console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} issue: ${lastError?.status || ""} ${lastError?.message || "error"} — failing over to next model.`);
+            if (isAiAuthError(error)) {
+              authFailed = true;
+              markAiKeyExhausted(keyEntry.name);
+              console.log(`[OpenAI Failover] ${keyEntry.name} failed auth in Pass 2 — switching to next key...`);
+              break;
+            }
+
+            if (isAiQuotaError(error)) {
+              sawQuotaOnThisKey = true;
+              if (!isAiRateLimitError(error)) billingQuotaSeen = true;
+              console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} quota or rate limit reached (${aiErrorCode(error)}) — trying next key.`);
+              break;
+            }
+
+            console.log(`[OpenAI Pass 2] ${keyEntry.name} / ${modelName} issue: ${error?.status || ""} ${error?.message || "error"} — failing over to next model for the unfinished section groups.`);
+          }
+          if (authFailed) break;
         }
-        if (authFailed) break;
-      }
 
-      if (sawQuotaOnThisKey) {
-        exhaustedKeys.push(keyEntry.name);
-        markAiKeyExhausted(keyEntry.name);
-        console.log(`[OpenAI Failover] ${keyEntry.name} hit quota limit in Pass 2 — trying next configured key...`);
+        if (sawQuotaOnThisKey) {
+          exhaustedKeys.push(keyEntry.name);
+          markAiKeyExhausted(keyEntry.name);
+          console.log(`[OpenAI Failover] ${keyEntry.name} hit quota limit in Pass 2 — trying next configured key...`);
+        }
       }
+    } finally {
+      logReportTotal(doneGroups.size === groups.length ? "ok" : "failed");
     }
 
     throw lastError || new Error("Failed to generate grounded report with OpenAI.");
   } catch (err: any) {
     if (exhaustedKeys.length > 0 || isAiQuotaError(err)) {
-      const quotaMessage = buildQuotaErrorMessage(exhaustedKeys);
+      // Per-minute rate limits get a "busy, try again in a minute" message; only real billing quota gets the billing one.
+      const kind = billingQuotaSeen || (isAiQuotaError(err) && !isAiRateLimitError(err)) ? "billing" : "rate_limit";
+      const quotaMessage = buildQuotaErrorMessage(exhaustedKeys, kind);
       console.log(`[OpenAI Quota] ${quotaMessage}`);
       const quotaErr: any = new Error(quotaMessage);
       quotaErr.statusCode = 429;
@@ -1338,6 +1431,7 @@ export async function chatAboutReport(report: any, history: ChatMessage[], userM
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   let lastError: any = null;
   const exhaustedKeys: string[] = [];
+  let chatBillingSeen = false;
 
   for (const keyEntry of keyClients) {
     let sawQuota = false;
@@ -1386,6 +1480,7 @@ ${JSON.stringify(reportForChat, null, 2)}
             contents,
             system: systemPrompt,
             effort: "low",
+            step: "report:chat",
           });
 
           if (response.text) {
@@ -1402,14 +1497,27 @@ ${JSON.stringify(reportForChat, null, 2)}
             break;
           }
 
+          if (isAiRateLimitError(err) && attempt < attempts) {
+            // Refused by the per-minute limit (not billed): wait as OpenAI asks, then ask again.
+            await waitForRateLimit(err, "API Research Chat");
+            continue;
+          }
+
           if (isAiQuotaError(err)) {
             sawQuota = true;
+            if (!isAiRateLimitError(err)) chatBillingSeen = true;
             break;
           }
 
+          if (isAiTimeoutError(err)) {
+            // May already be billed: don't send the whole report again to another model / key.
+            return "The answer took too long and was stopped. It was not retried automatically, to avoid using credits twice. Please ask again, or ask a narrower question.";
+          }
+
+          // Only clear "not processed" errors are retried (server busy / connection never made).
           const isTransient =
             lastError?.status === 503 || lastError?.statusCode === 503 || errorMsg.includes("503") || errorMsg.includes("UNAVAILABLE") ||
-            errorMsg.includes("busy") || errorMsg.includes("timeout") || errorMsg.includes("fetch failed");
+            errorMsg.includes("busy") || errorMsg.includes("fetch failed") || errorMsg.includes("ECONNRESET");
 
           if (isTransient && attempt < attempts) {
             const sleepMs = 1500 * Math.pow(2, attempt - 1);
@@ -1432,7 +1540,7 @@ ${JSON.stringify(reportForChat, null, 2)}
 
   console.log(`[API Research Chat Info] All chat keys/models failed. Final error details: ${lastError?.message || lastError}.`);
   if (exhaustedKeys.length > 0) {
-    return buildQuotaErrorMessage(exhaustedKeys);
+    return buildQuotaErrorMessage(exhaustedKeys, chatBillingSeen ? "billing" : "rate_limit");
   }
   return "I'm sorry, the AI service is currently experiencing high volume or rate limits. Please try again in a few moments, or ask another question about the generated report data.";
 }

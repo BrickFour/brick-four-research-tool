@@ -14,6 +14,7 @@ import { loadProspects, getProspect, createProspect, updateProspect, deleteProsp
 import { researchProspect } from "./src/services/prospect_ai_service";
 import { loadSources, addSource, updateSource, removeSource, scrapeAuctionSites } from "./src/services/multi_site_scraper";
 import { assertPublicHttpUrl } from "./src/services/web_fetch_util";
+import { reportCacheKey, getCachedReport, saveCachedReport, pruneReportCache, runOnce } from "./src/services/report_cache";
 
 async function buildMapSnapshotBase64(
   center: { lat: number; lng: number },
@@ -141,80 +142,113 @@ async function startServer() {
         website_url,
       });
 
-      const report = await generateReport({
-        report_type: report_type === "competitor_research" ? "competitor_research" : "market_research",
+      const normalizedReportType = report_type === "competitor_research" ? "competitor_research" : "market_research";
+      const cacheParts = {
+        report_type: normalizedReportType,
         property_type: propertyType,
-        business_name: business_name || "Hearthside Bakery",
-        business_type: business_type || "Bakery Cafe",
         target_area: verifiedTargetArea,
         website_url: website_url || "",
-        current_date: report_date || todayIso,
-      });
+        // Reports for today share one key; an explicit past date gets its own.
+        report_date: report_date && report_date < todayIso ? report_date : undefined,
+      };
+      const cacheKey = reportCacheKey(cacheParts);
+      const regenerate = req.body.regenerate === true;
 
-      // Geocoding pass
-      try {
-        console.log(`[Geocoding] Starting geocoding pass for target area: ${verifiedTargetArea}`);
-        const center =
-          locationCheck.bestMatch && !isNaN(locationCheck.bestMatch.lat) && !isNaN(locationCheck.bestMatch.lng)
-            ? { lat: locationCheck.bestMatch.lat, lng: locationCheck.bestMatch.lng }
-            : await geocodeQuery(`${verifiedTargetArea}, India`);
-        if (center) {
-          report.mapCenter = center;
+      // 1. Saved report from the last few days: no AI credits used.
+      if (!regenerate) {
+        const cached = getCachedReport(cacheKey);
+        if (cached) {
+          console.log(`[Report Cache] Hit for ${normalizedReportType}/${propertyType} "${verifiedTargetArea}" (saved ${new Date(cached.createdAt).toISOString()}). No AI call made.`);
+          res.setHeader("Content-Type", "application/json");
+          return res.json({ ...cached.report, cached: true, cachedAt: new Date(cached.createdAt).toISOString() });
+        }
+      }
 
-          // Get items depending on report type
-          const items = report.reportType === "Competitor Research" 
-            ? report.competitorDatabase 
-            : report.projectIntelligence?.projects || [];
+      // 2. Identical report already being generated: wait for it instead of paying twice.
+      const { value: report, joined } = await runOnce(cacheKey, async () => {
+        const report = await generateReport({
+          report_type: report_type === "competitor_research" ? "competitor_research" : "market_research",
+          property_type: propertyType,
+          business_name: business_name || "Hearthside Bakery",
+          business_type: business_type || "Bakery Cafe",
+          target_area: verifiedTargetArea,
+          website_url: website_url || "",
+          current_date: report_date || todayIso,
+        });
 
-          if (items && items.length > 0) {
-            // Sequential geocoding with an 8-second total budget so HTTP responses never hit proxy timeouts
-            const geocodeDeadline = Date.now() + 8000;
-            for (const item of items) {
-              const assignApproximate = () => {
-                const latOffset = (Math.random() * 0.001 + 0.0005) * (Math.random() > 0.5 ? 1 : -1);
-                const lngOffset = (Math.random() * 0.001 + 0.0005) * (Math.random() > 0.5 ? 1 : -1);
-                item.latitude = center.lat + latOffset;
-                item.longitude = center.lng + lngOffset;
-                item.isApproximateLocation = true;
-              };
+        // Geocoding pass
+        try {
+          console.log(`[Geocoding] Starting geocoding pass for target area: ${verifiedTargetArea}`);
+          const center =
+            locationCheck.bestMatch && !isNaN(locationCheck.bestMatch.lat) && !isNaN(locationCheck.bestMatch.lng)
+              ? { lat: locationCheck.bestMatch.lat, lng: locationCheck.bestMatch.lng }
+              : await geocodeQuery(`${verifiedTargetArea}, India`);
+          if (center) {
+            report.mapCenter = center;
 
-              if (Date.now() >= geocodeDeadline) {
-                assignApproximate();
-                continue;
-              }
+            // Get items depending on report type
+            const items = report.reportType === "Competitor Research" 
+              ? report.competitorDatabase 
+              : report.projectIntelligence?.projects || [];
 
-              try {
-                const query = `${item.project}, ${target_area}, India`;
-                const itemCoords = await geocodeQuery(query);
-                if (itemCoords) {
-                  item.latitude = itemCoords.lat;
-                  item.longitude = itemCoords.lng;
-                  item.isApproximateLocation = false;
-                } else {
+            if (items && items.length > 0) {
+              // Sequential geocoding with an 8-second total budget so HTTP responses never hit proxy timeouts
+              const geocodeDeadline = Date.now() + 8000;
+              for (const item of items) {
+                const assignApproximate = () => {
+                  const latOffset = (Math.random() * 0.001 + 0.0005) * (Math.random() > 0.5 ? 1 : -1);
+                  const lngOffset = (Math.random() * 0.001 + 0.0005) * (Math.random() > 0.5 ? 1 : -1);
+                  item.latitude = center.lat + latOffset;
+                  item.longitude = center.lng + lngOffset;
+                  item.isApproximateLocation = true;
+                };
+
+                if (Date.now() >= geocodeDeadline) {
+                  assignApproximate();
+                  continue;
+                }
+
+                try {
+                  const query = `${item.project}, ${target_area}, India`;
+                  const itemCoords = await geocodeQuery(query);
+                  if (itemCoords) {
+                    item.latitude = itemCoords.lat;
+                    item.longitude = itemCoords.lng;
+                    item.isApproximateLocation = false;
+                  } else {
+                    assignApproximate();
+                  }
+                } catch {
                   assignApproximate();
                 }
-              } catch {
-                assignApproximate();
+              }
+
+              console.log(`[Geocoding] Generating static map snapshot via staticmaps...`);
+              const base64Map = await Promise.race<string | undefined>([
+                buildMapSnapshotBase64(center, items),
+                new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 6000)),
+              ]);
+              if (base64Map) {
+                report.mapSnapshotBase64 = base64Map;
+                console.log(`[Geocoding] Static map snapshot captured successfully.`);
+              } else {
+                console.log(`[Geocoding] Static map snapshot skipped (timeout or unavailable).`);
               }
             }
-
-            console.log(`[Geocoding] Generating static map snapshot via staticmaps...`);
-            const base64Map = await Promise.race<string | undefined>([
-              buildMapSnapshotBase64(center, items),
-              new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 6000)),
-            ]);
-            if (base64Map) {
-              report.mapSnapshotBase64 = base64Map;
-              console.log(`[Geocoding] Static map snapshot captured successfully.`);
-            } else {
-              console.log(`[Geocoding] Static map snapshot skipped (timeout or unavailable).`);
-            }
+          } else {
+            console.log(`[Geocoding] Could not geocode map center for: ${target_area}. Skipping map generation.`);
           }
-        } else {
-          console.log(`[Geocoding] Could not geocode map center for: ${target_area}. Skipping map generation.`);
+        } catch (geocodeError) {
+          console.error("[Geocoding Error] Map/Geocoding process failed:", geocodeError);
         }
-      } catch (geocodeError) {
-        console.error("[Geocoding Error] Map/Geocoding process failed:", geocodeError);
+
+        saveCachedReport(cacheKey, cacheParts, report);
+        return report;
+      });
+      if (joined) {
+        console.log(`[Report Cache] Joined an identical report already in progress for "${verifiedTargetArea}". No extra AI call made.`);
+        res.setHeader("Content-Type", "application/json");
+        return res.json({ ...report, cached: false });
       }
 
       // Fire-and-forget: optional job registration without sending emails
@@ -238,9 +272,12 @@ async function startServer() {
       })();
 
       res.setHeader("Content-Type", "application/json");
-      return res.json(report);
+      return res.json({ ...report, cached: false });
     } catch (error: any) {
       res.setHeader("Content-Type", "application/json");
+      if (error?.name === "AiTimeoutError") {
+        return res.status(504).json({ error: error.message });
+      }
       if (error?.statusCode === 429 || error?.status === 429) {
         return res.status(429).json({
           error: error?.message || "OpenAI API quota or rate limit reached. Please check billing at platform.openai.com.",
@@ -463,6 +500,8 @@ async function startServer() {
 
   // Initialize monthly job scheduler and run safety catch-up checks
   initMonthlyScheduler();
+  pruneReportCache();
+  setInterval(pruneReportCache, 24 * 60 * 60 * 1000).unref();
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);

@@ -424,7 +424,7 @@ Extract structured search intent parameters:
       required: ["propertyCategory", "isRefinement", "needsClarification"],
     };
 
-    const intentRes = await callAI(intentPrompt, { schema: intentSchema, label: "Auction Agent" });
+    const intentRes = await callAI(intentPrompt, { schema: intentSchema, label: "Auction Agent", cheap: true });
 
     if (intentRes && intentRes.text) {
       intent = safeJsonParse<any>(intentRes.text, null) || parseIntentLocally(req.userMessage, !!existingStore);
@@ -713,7 +713,7 @@ ${JSON.stringify(
 
 Write a concise, factual 2-paragraph summary citing ONLY the real banks, localities, and reserve prices listed above. Clearly mention the source (ForeclosureIndia.com / official registry) and how many listings are directly in ${searchLocality || searchCity} vs wider ${searchCity}. Do not invent any unlisted banks or properties.`;
 
-      const summaryRes = await callAI(summaryPrompt, { label: "Auction Agent" });
+      const summaryRes = await callAI(summaryPrompt, { label: "Auction Agent Summary", cheap: true });
 
       if (summaryRes && summaryRes.text) {
         replyText = summaryRes.text;
