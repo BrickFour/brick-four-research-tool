@@ -1,5 +1,5 @@
 import { PropertyType } from "../labels";
-import { getResearchPrompt, getMarketPrompt, getCompetitorPrompt } from "./prompts";
+import { getResearchPrompt, getMarketPrompt, getCompetitorPrompt, getAssetClassScopeRule, RESALE_RATE_SOURCES } from "./prompts";
 import { fetchLiveWebGrounding } from "./web_grounding_service";
 import {
   Type,
@@ -714,15 +714,15 @@ export const competitorResearchResponseSchema = {
             type: Type.OBJECT,
             properties: {
               segment: { type: Type.STRING },
-              sharePercent: { type: Type.STRING },
-              behaviourNote: { type: Type.STRING },
+              sharePercent: { type: Type.STRING, description: "Share of demand as a single percentage, e.g. '35%' or 'Est. 35%'. Shares across rows should add up to about 100%." },
+              behaviourNote: { type: Type.STRING, description: "1-2 sentences on how this segment buys (ticket size, configuration, timing, financing)." },
             },
             required: ["segment", "sharePercent", "behaviourNote"],
           },
         },
-        fastestSellingConfiguration: { type: Type.STRING },
-        slowestSellingConfiguration: { type: Type.STRING },
-        budgetPreference: { type: Type.STRING },
+        fastestSellingConfiguration: { type: Type.STRING, description: "The configuration and why, in 1-2 sentences." },
+        slowestSellingConfiguration: { type: Type.STRING, description: "The configuration and why, in 1-2 sentences." },
+        budgetPreference: { type: Type.STRING, description: "Preferred ticket-size band with ₹ figures, in 1-2 sentences." },
       },
       required: ["buyerMix", "fastestSellingConfiguration", "slowestSellingConfiguration", "budgetPreference"],
     },
@@ -746,16 +746,45 @@ export const competitorResearchResponseSchema = {
             required: ["configuration", "averageRent", "averagePrice", "grossYield", "vacancyRate"],
           },
         },
-        capitalAppreciation: { type: Type.STRING },
+        capitalAppreciation: { type: Type.STRING, description: "Name the source of the figure used (highest-ranked source with data)." },
         bestInvestmentOption: { type: Type.STRING },
+        resaleRateEvidence: {
+          type: Type.ARRAY,
+          description: "Source-ranked resale/transaction rate evidence: exactly the ranked sources given in the prompt, in that order.",
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              rank: { type: Type.STRING },
+              source: { type: Type.STRING },
+              dataType: { type: Type.STRING },
+              reliability: { type: Type.STRING },
+              rateFound: { type: Type.STRING, description: "Figure with unit from this source, or 'Not available in public sources — verify at source'." },
+              notes: { type: Type.STRING },
+            },
+            required: ["rank", "source", "dataType", "reliability", "rateFound", "notes"],
+          },
+        },
       },
-      required: ["rentalYields", "capitalAppreciation", "bestInvestmentOption"],
+      required: ["rentalYields", "capitalAppreciation", "bestInvestmentOption", "resaleRateEvidence"],
     },
 
     // 14
     futurePipeline: {
       type: Type.OBJECT,
       properties: {
+        upcomingCompanies: {
+          type: Type.ARRAY,
+          description:
+            "Real companies setting up, expanding or recently announced in or near the target area (plants, offices, campuses, warehouses, hospitals, institutions), as found in the research. At least 5 when the research supports it; never invent company names.",
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              companyName: { type: Type.STRING, description: "Real company name only." },
+              industryType: { type: Type.STRING, description: "Type of industry, e.g. 'Manufacturing of auto components', 'IT services', 'Warehousing & logistics', 'Pharmaceutical manufacturing'." },
+            },
+            required: ["companyName", "industryType"],
+          },
+        },
         upcomingProjects: {
           type: Type.ARRAY,
           description: "At least 3 upcoming projects.",
@@ -785,7 +814,7 @@ export const competitorResearchResponseSchema = {
           },
         },
       },
-      required: ["upcomingProjects", "impactAssessment"],
+      required: ["upcomingCompanies", "upcomingProjects", "impactAssessment"],
     },
 
     // 15
@@ -1133,7 +1162,7 @@ export async function generateReport(params: ReportParams): Promise<any> {
     const maxOutputTokens = envLimit("OPENAI_MAX_OUTPUT_TOKENS", 8000);
 
     console.log(`[OpenAI Pass 1] Performing live web-search research for ${property_type} in "${target_area}" (available keys: ${initialClients.map((c) => c.name).join(" -> ")})...`);
-    const researchPrompt = getResearchPrompt(property_type, target_area);
+    const researchPrompt = getResearchPrompt(property_type, target_area, report_type);
     let pass1Succeeded = false;
     let pass1TimedOut = false;
     const pass1Start = Date.now();
@@ -1230,7 +1259,10 @@ ONLY when BOTH "${target_area}" AND its surrounding district have 0 live real-es
 
 <GROUNDED_RESEARCH_CONTEXT>
 ${groundingContext}
-</GROUNDED_RESEARCH_CONTEXT>${sourcesListText}`;
+</GROUNDED_RESEARCH_CONTEXT>${sourcesListText}
+
+FINAL FILTER — apply to everything above before writing:
+${getAssetClassScopeRule(property_type, target_area)}`;
 
     // The report's sections are written in parallel groups: one call per group, all sharing the same
     // grounded research, then merged. Output length dominates latency, so this cuts writing time ~3x.
@@ -1311,6 +1343,27 @@ ${groundingContext}
           strengths: Array.isArray(cp.strengths) ? cp.strengths.join(", ") : (cp.strengths || ""),
           weaknesses: Array.isArray(cp.weaknesses) ? cp.weaknesses.join(", ") : (cp.weaknesses || "")
         }));
+      }
+      if (report_type === "competitor_research" && report.rentalInvestment) {
+        // Section 14: always the ranked source list, in order, with the AI's findings matched by source name.
+        const found: any[] = Array.isArray(report.rentalInvestment.resaleRateEvidence) ? report.rentalInvestment.resaleRateEvidence : [];
+        const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        report.rentalInvestment.resaleRateEvidence = (RESALE_RATE_SOURCES[property_type] || RESALE_RATE_SOURCES.residential).map((src, i) => {
+          const key = norm(src.source).slice(0, 10);
+          const hit =
+            found.find((f) => {
+              const fk = norm(f?.source).slice(0, 10);
+              return fk.length >= 3 && (fk.startsWith(key) || key.startsWith(fk));
+            }) || found[i] || {};
+          return {
+            rank: String(i + 1),
+            source: src.source,
+            dataType: src.dataType,
+            reliability: src.reliability,
+            rateFound: String(hit.rateFound || "").trim() || "Not available in public sources — verify at source",
+            notes: String(hit.notes || "").trim(),
+          };
+        });
       }
       report.propertyType = property_type;
       report.sources = sources;

@@ -5,6 +5,112 @@ export const getSharedDateRule = (currentDate?: string): string => {
   return `Today's date is ${d}. All time-relative analysis — "Last 12 Months," "Analysis Period," quarterly trends, upcoming pipeline timelines — MUST be anchored to this actual date, not any other date. "Last 12 Months" means the four most recent quarters up to and including the current quarter as of ${d}. Do not use quarters or years from before ${d} minus 12 months.`;
 };
 
+// ----------------------------------------------------
+// ASSET-CLASS SCOPE (keeps Residential / Commercial / Industrial reports from mixing)
+// ----------------------------------------------------
+const ASSET_CLASS_SCOPE: Record<PropertyType, { label: string; include: string; exclude: string }> = {
+  residential: {
+    label: "RESIDENTIAL",
+    include:
+      "apartments/flats, villas, row houses, independent houses, residential plots and gated housing communities; residential sale prices (₹/sq.ft., ₹ Lakh/Cr ticket sizes); residential rents for 1/2/3/4 BHK homes; residential RERA registrations; housing sales, launches and absorption.",
+    exclude:
+      "office buildings, IT/SEZ parks, co-working, shops, showrooms, malls, high-street retail, commercial complexes, hotels, warehouses, logistics/industrial parks, MIDC/industrial land, and any commercial or industrial rents, lease rates, vacancy or yields. For a mixed-use project, report ONLY its residential component (flats/BHK units) and ignore its shops/offices.",
+  },
+  commercial: {
+    label: "COMMERCIAL",
+    include:
+      "Grade A/B office buildings, IT/ITES & SEZ parks, co-working centres, retail shops, showrooms, high-street retail, malls and commercial complexes; commercial sale rates (₹/sq.ft.), office/retail lease rents (₹/sq.ft./month), vacancy, absorption and commercial yields.",
+    exclude:
+      "apartments/flats, BHK homes, villas, housing societies, residential plots and residential rents/prices, as well as warehouses, logistics parks, factories, MIDC/GIDC industrial land and industrial lease rates. For a mixed-use project, report ONLY its office/retail component and ignore its residential flats.",
+  },
+  industrial: {
+    label: "INDUSTRIAL",
+    include:
+      "industrial parks, MIDC/GIDC/KIADB/SIPCOT/IDCO industrial estates, warehouses, logistics and fulfilment parks, factories, manufacturing sheds and industrial land; industrial land rates (₹/acre or ₹/sq.ft.), warehouse/shed lease rents (₹/sq.ft./month), industrial vacancy and occupier demand.",
+    exclude:
+      "apartments/flats, BHK homes, villas, residential plots and residential prices/rents, as well as office buildings, IT parks, co-working, shops, malls and retail/office lease rates. Mention a residential or commercial project ONLY as infrastructure/workforce context, never as a project row, price benchmark or supply figure.",
+  },
+};
+
+/**
+ * Hard rule that confines a report to the selected asset class. Used in the research (web-search)
+ * prompt, the report prompt, and the final grounding block, so data from other asset classes that
+ * shows up in search results is dropped instead of being mixed into the report.
+ */
+export function getAssetClassScopeRule(propertyType: PropertyType, target_area: string): string {
+  const scope = ASSET_CLASS_SCOPE[propertyType] || ASSET_CLASS_SCOPE.residential;
+  return `ASSET-CLASS SCOPE — ${scope.label} ONLY (MANDATORY, OVERRIDES EVERY OTHER INSTRUCTION)
+This report covers ONLY the ${scope.label} property market of '${target_area}'.
+- INCLUDE ONLY: ${scope.include}
+- EXCLUDE COMPLETELY: ${scope.exclude}
+- Every project row, competitor, developer, price, rent, yield, inventory/supply number, trend, pipeline launch and recommendation MUST belong to the ${scope.label} asset class. If a search result or research note covers another asset class, DROP it — do not use it as a project, a benchmark, or a supporting figure.
+- Use city/market averages ONLY when the source states they are ${scope.label.toLowerCase()} figures. Never blend residential, commercial and industrial numbers into one average.
+- If little ${scope.label.toLowerCase()} data exists, say so and use the ${scope.label.toLowerCase()} catchment benchmarks — never fill the gap with another asset class.
+- EXCEPTION: futurePipeline.upcomingCompanies (companies setting up in the area) is demand context, not supply — list real companies of ANY industry there.`;
+}
+
+// ----------------------------------------------------
+// RESALE / TRANSACTION RATE SOURCES (ranked by reliability)
+// Feeds Competitor report section 14 "Rental & Investment".
+// ----------------------------------------------------
+export interface RankedRateSource {
+  source: string;
+  dataType: string;
+  reliability: "Very high" | "High" | "High, subject to coverage" | "Medium" | "Low to medium";
+}
+
+export const RESALE_RATE_SOURCES: Record<PropertyType, RankedRateSource[]> = {
+  industrial: [
+    { source: "IGR Maharashtra – Index II & Sale Deed", dataType: "Registered transaction value", reliability: "Very high" },
+    { source: "Sub-Registrar Office", dataType: "Certified transaction records", reliability: "Very high" },
+    { source: "MIDC completed plot transfer", dataType: "Industrial leasehold transfer evidence, where accessible", reliability: "High" },
+    { source: "CRE Matrix", dataType: "Registered property transaction intelligence", reliability: "High, subject to coverage" },
+    { source: "Propstack", dataType: "Property transaction analytics", reliability: "High, subject to coverage" },
+    { source: "Colliers", dataType: "Industrial land market benchmarks", reliability: "High" },
+    { source: "Cushman & Wakefield", dataType: "Industrial market rates", reliability: "High" },
+    { source: "Knight Frank", dataType: "Industrial and warehousing research", reliability: "High" },
+    { source: "Local industrial brokers", dataType: "Asking and negotiated prices", reliability: "Medium" },
+    { source: "Property listing websites", dataType: "Advertised asking prices", reliability: "Low to medium" },
+  ],
+  residential: [
+    { source: "IGR Maharashtra – Index II & Sale Deed", dataType: "Registered transaction value", reliability: "Very high" },
+    { source: "Sub-Registrar Office", dataType: "Certified transaction records", reliability: "Very high" },
+    { source: "State RERA portal (e.g. MahaRERA)", dataType: "Registered project filings, sold units and declared rates", reliability: "High" },
+    { source: "CRE Matrix", dataType: "Registered property transaction intelligence", reliability: "High, subject to coverage" },
+    { source: "Propstack", dataType: "Property transaction analytics", reliability: "High, subject to coverage" },
+    { source: "ANAROCK", dataType: "Residential price and absorption research", reliability: "High" },
+    { source: "Knight Frank", dataType: "Residential market research", reliability: "High" },
+    { source: "JLL / PropEquity", dataType: "Residential launch, sales and price benchmarks", reliability: "High" },
+    { source: "Local residential brokers", dataType: "Asking and negotiated resale prices", reliability: "Medium" },
+    { source: "Property listing websites (99acres, MagicBricks, Housing.com)", dataType: "Advertised asking prices", reliability: "Low to medium" },
+  ],
+  commercial: [
+    { source: "IGR Maharashtra – Index II & Sale Deed", dataType: "Registered transaction value", reliability: "Very high" },
+    { source: "Sub-Registrar Office", dataType: "Certified transaction records", reliability: "Very high" },
+    { source: "Registered lease deeds (via IGR)", dataType: "Registered office/retail lease rentals", reliability: "High" },
+    { source: "CRE Matrix", dataType: "Registered property transaction intelligence", reliability: "High, subject to coverage" },
+    { source: "Propstack", dataType: "Property transaction analytics", reliability: "High, subject to coverage" },
+    { source: "Colliers", dataType: "Office and retail market benchmarks", reliability: "High" },
+    { source: "Cushman & Wakefield", dataType: "Office and retail market rates", reliability: "High" },
+    { source: "CBRE / JLL", dataType: "Office leasing, vacancy and capital value research", reliability: "High" },
+    { source: "Local commercial brokers", dataType: "Asking and negotiated prices/rents", reliability: "Medium" },
+    { source: "Property listing websites", dataType: "Advertised asking prices", reliability: "Low to medium" },
+  ],
+};
+
+/** Prompt block telling the AI to build section 14's resale-rate evidence from the ranked sources. */
+export function getResaleRateSourcesRule(propertyType: PropertyType, target_area: string): string {
+  const list = RESALE_RATE_SOURCES[propertyType] || RESALE_RATE_SOURCES.residential;
+  const rows = list.map((s, i) => `${i + 1}. ${s.source} — ${s.dataType} — Reliability: ${s.reliability}`).join("\n");
+  return `RESALE / TRANSACTION RATE SOURCES (MANDATORY FOR rentalInvestment, section 14)
+Determine the resale/transaction rate for '${target_area}' from these sources, in this priority order (1 = most reliable):
+${rows}
+- rentalInvestment.resaleRateEvidence MUST contain EXACTLY these ${list.length} rows, in this order, with "rank" = "1"…"${list.length}", and "source", "dataType" and "reliability" copied exactly as above.
+- "rateFound": the rate this source gives for '${target_area}' (₹/sq.ft., ₹/acre, ₹ Lakh/Cr, or ₹/sq.ft./month for leases — say which), ONLY if it appears in <GROUNDED_RESEARCH_CONTEXT>. Registry sources (IGR Index II, Sub-Registrar) are rarely online: if no figure was found, write "Not available in public sources — verify at source". Never invent a figure.
+- "notes": where the figure comes from (report name/date, listing, broker survey) or what to check at the source.
+- rentalYields[].averagePrice and capitalAppreciation MUST use the highest-ranked source that has a figure, and name that source (e.g. "₹6,200/sq.ft. (Knight Frank)"). Prefer registered transaction values over asking prices; never use listing-site asking prices when a higher-ranked figure exists.`;
+}
+
 export const getStrictRealDataRules = (target_area: string): string => {
   return `STRICT VERIFIED REAL-DATA RULES (ANTI-HALLUCINATION & CATCHMENT BENCHMARKING)
 1. ZERO FABRICATION: NEVER invent, fabricate, or guess fictional project names, developer/builder names, industrial park names, or RERA numbers. Every project name, park name, and developer name MUST be a real, verifiable entity grounded in <GROUNDED_RESEARCH_CONTEXT> for '${target_area}' or its immediate city/district catchment.
@@ -281,26 +387,56 @@ Return ONLY valid JSON conforming exactly to the schema. No markdown, no code fe
 // ----------------------------------------------------
 // Unified Prompt Selectors
 // ----------------------------------------------------
-export function getResearchPrompt(propertyType: PropertyType, target_area: string): string {
-  if (propertyType === "industrial") return industrialResearchPrompt(target_area);
-  if (propertyType === "commercial") return commercialResearchPrompt(target_area);
-  return residentialResearchPrompt(target_area);
+export function getResearchPrompt(
+  propertyType: PropertyType,
+  target_area: string,
+  reportType: "market_research" | "competitor_research" = "market_research"
+): string {
+  const rateSources =
+    reportType === "competitor_research"
+      ? `\n\nALSO FIND resale/transaction rate evidence for "${target_area}" from each of these sources, in priority order, noting the figure, its unit, and the report/listing it came from:\n${(RESALE_RATE_SOURCES[propertyType] || RESALE_RATE_SOURCES.residential).map((s, i) => `${i + 1}. ${s.source} (${s.dataType})`).join("\n")}` +
+        `\n\nALSO FIND the real companies setting up, expanding or recently announced in or near "${target_area}" (new plants, factories, offices, IT campuses, warehouses, hospitals, institutions). For each, note the exact company name and its type of industry (e.g. "Manufacturing of auto components", "IT services", "Warehousing & logistics").`
+      : "";
+  const base =
+    propertyType === "industrial"
+      ? industrialResearchPrompt(target_area)
+      : propertyType === "commercial"
+        ? commercialResearchPrompt(target_area)
+        : residentialResearchPrompt(target_area);
+  return `${base}
+
+${getAssetClassScopeRule(propertyType, target_area)}
+Search ONLY for this asset class, and leave other asset-class listings out of your notes entirely.${rateSources}`;
 }
 
 export function getMarketPrompt(
   propertyType: PropertyType,
   params: { target_area: string; websiteLine: string; currentDate?: string }
 ): string {
-  if (propertyType === "industrial") return industrialMarketPrompt(params);
-  if (propertyType === "commercial") return commercialMarketPrompt(params);
-  return residentialMarketPrompt(params);
+  const base =
+    propertyType === "industrial"
+      ? industrialMarketPrompt(params)
+      : propertyType === "commercial"
+        ? commercialMarketPrompt(params)
+        : residentialMarketPrompt(params);
+  return `${base}
+
+${getAssetClassScopeRule(propertyType, params.target_area)}`;
 }
 
 export function getCompetitorPrompt(
   propertyType: PropertyType,
   params: { target_area: string; website_line: string; currentDate?: string }
 ): string {
-  if (propertyType === "industrial") return industrialCompetitorPrompt(params);
-  if (propertyType === "commercial") return commercialCompetitorPrompt(params);
-  return residentialCompetitorPrompt(params);
+  const base =
+    propertyType === "industrial"
+      ? industrialCompetitorPrompt(params)
+      : propertyType === "commercial"
+        ? commercialCompetitorPrompt(params)
+        : residentialCompetitorPrompt(params);
+  return `${base}
+
+${getAssetClassScopeRule(propertyType, params.target_area)}
+
+${getResaleRateSourcesRule(propertyType, params.target_area)}`;
 }

@@ -28,8 +28,17 @@ export function reportCacheDays(): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * Bump when the prompts change in a way that makes older saved reports wrong, so they are not reused.
+ * v2: reports are confined to the selected asset class (no residential/commercial/industrial mixing).
+ * v3: competitor section 14 adds source-ranked resale rate evidence.
+ * v4: competitor section 15 adds the upcoming companies table.
+ */
+const REPORT_CACHE_VERSION = 4;
+
 export function reportCacheKey(parts: ReportCacheParts): string {
   const normalized = {
+    v: REPORT_CACHE_VERSION,
     report_type: parts.report_type,
     property_type: parts.property_type,
     target_area: parts.target_area.toLowerCase().replace(/\s+/g, " ").trim(),

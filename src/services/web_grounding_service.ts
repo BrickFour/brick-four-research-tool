@@ -170,8 +170,8 @@ function getPropertyQueries(propertyType: PropertyType, quotedAnchor: string): {
     ];
   }
   return [
-    { label: "Residential Projects, Launches & Developers", query: `${quotedAnchor} residential project OR developer OR builder OR RERA OR housing launch` },
-    { label: "Property Prices, Per Sq Ft Rates & Market Trends", query: `${quotedAnchor} real estate property price OR sq ft OR housing market OR rental` },
+    { label: "Residential Projects, Launches & Developers", query: `${quotedAnchor} residential project OR housing project OR apartments OR BHK OR RERA housing launch` },
+    { label: "Housing Prices, Per Sq Ft Rates & Residential Rents", query: `${quotedAnchor} flat price OR apartment price OR housing prices OR BHK rent OR residential market` },
     { label: "Connectivity, Metro & Civic Infrastructure", query: `${quotedAnchor} metro OR infrastructure OR expressway OR IT hub OR civic` },
   ];
 }

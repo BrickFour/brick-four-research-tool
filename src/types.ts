@@ -390,10 +390,22 @@ export interface RentalYieldItem {
   vacancyRate: string;
 }
 
+/** One row of the source-ranked resale/transaction rate evidence (Competitor report, section 14). */
+export interface ResaleRateEvidenceItem {
+  rank: string;
+  source: string;
+  dataType: string;
+  reliability: string;
+  rateFound: string;
+  notes: string;
+}
+
 export interface RentalInvestment {
   rentalYields: RentalYieldItem[];
   capitalAppreciation: string;
   bestInvestmentOption: string;
+  /** Missing on reports generated before this section existed. */
+  resaleRateEvidence?: ResaleRateEvidenceItem[];
 }
 
 export interface UpcomingProjectItem {
@@ -410,7 +422,16 @@ export interface FuturePipelineImpactItem {
   impact: string;
 }
 
+/** A company setting up / expanding in the area (Competitor report, section 15). */
+export interface UpcomingCompanyItem {
+  companyName: string;
+  /** e.g. "Manufacturing of auto components", "IT services", "Warehousing & logistics". */
+  industryType: string;
+}
+
 export interface FuturePipeline {
+  /** Missing on reports generated before this table existed. */
+  upcomingCompanies?: UpcomingCompanyItem[];
   upcomingProjects: UpcomingProjectItem[];
   impactAssessment: FuturePipelineImpactItem[];
 }

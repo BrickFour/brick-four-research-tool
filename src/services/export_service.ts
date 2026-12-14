@@ -1052,13 +1052,35 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     },
   });
 
-  // 3. Product Configuration Analysis
+  // 3. Competitor Locations Map
   doc.addPage("a4", "portrait");
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("3. Product Configuration Analysis", 15, currentY);
+  doc.text("3. Competitor Locations Map", 15, currentY);
+  currentY += 10;
+  if (report.mapSnapshotBase64) {
+    try {
+      doc.addImage(report.mapSnapshotBase64, "PNG", 15, currentY, 180, 112.5);
+      currentY += 112.5 + 8;
+    } catch (e) {
+      console.error("Failed to add map snapshot image to PDF:", e);
+      currentY = drawTextWithWrapping(doc, "[Map Snapshot Image Unavailable]", 15, currentY, 180, 5, "Helvetica", "italic", 10, "#9CA3AF");
+      currentY += 10;
+    }
+  } else {
+    currentY = drawTextWithWrapping(doc, "Geocoded map of competitor project locations within the micro-market.", 15, currentY, 180, 5, "Helvetica", "italic", 10, "#4B5563");
+    currentY += 10;
+  }
+
+  // 4. Product Configuration Analysis
+  doc.addPage("a4", "portrait");
+  currentY = 25;
+  doc.setFont("Helvetica", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(accentColor);
+  doc.text("4. Product Configuration Analysis", 15, currentY);
   currentY += 10;
 
   const configHeaders = ["Project", "Config", "Carpet Area", "Built-up Area", "Ticket Size", "Rate / Carpet Sqft", "Efficiency %"];
@@ -1083,13 +1105,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   const avgRows = (report.productConfiguration.marketAverages || []).map(a => [formatVal(a.metric), formatVal(a.value)]);
   runAutoTable(doc, ["Average Metric / Feature", "Market Benchmark Value"], avgRows, currentY, accentColor, hasNotoSans);
 
-  // 4. Detailed Pricing Intelligence
+  // 5. Detailed Pricing Intelligence
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("4. Detailed Pricing Intelligence", 15, currentY);
+  doc.text("5. Detailed Pricing Intelligence", 15, currentY);
   currentY += 10;
 
   doc.setFont("Helvetica", "bold");
@@ -1121,13 +1143,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   const leverRows = (report.pricingIntelligence.commercialLevers || []).map(c => [formatVal(c.lever), formatVal(c.prevalence), formatVal(c.typicalValue)]);
   runAutoTable(doc, ["Lever Name", "Market Prevalence", "Typical Offered Value"], leverRows, currentY, accentColor, hasNotoSans);
 
-  // 5. Sales Strategy Analysis
+  // 6. Sales Strategy Analysis
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("5. Sales Strategy Analysis", 15, currentY);
+  doc.text("6. Sales Strategy Analysis", 15, currentY);
   currentY += 10;
 
   doc.setFont("Helvetica", "bold");
@@ -1165,13 +1187,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY = drawBulletList(doc, report.salesStrategyAnalysis.keyInsights, 15, currentY, 180, 5, accentColor);
   }
 
-  // 6. Customer Decision Analysis
+  // 7. Customer Decision Analysis
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("6. Customer Decision Analysis", 15, currentY);
+  doc.text("7. Customer Decision Analysis", 15, currentY);
   currentY += 10;
 
   doc.setFont("Helvetica", "bold");
@@ -1213,13 +1235,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY = drawBulletList(doc, report.customerDecisionAnalysis.commonComplaints, 15, currentY, 180, 5, accentColor);
   }
 
-  // 7. Amenity Benchmarking
+  // 8. Amenity Benchmarking
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("7. Amenity Benchmarking", 15, currentY);
+  doc.text("8. Amenity Benchmarking", 15, currentY);
   currentY += 10;
 
   const amenityRows = (report.amenityBenchmarking.amenityMatrix || []).map(a => [
@@ -1250,13 +1272,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY = drawBulletList(doc, report.amenityBenchmarking.exploitableGaps, 15, currentY, 180, 5, accentColor);
   }
 
-  // 8. Location & Connectivity
+  // 9. Location & Connectivity
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("8. Location & Connectivity", 15, currentY);
+  doc.text("9. Location & Connectivity", 15, currentY);
   currentY += 10;
 
   doc.setFont("Helvetica", "bold");
@@ -1288,13 +1310,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY = drawTextWithWrapping(doc, report.locationConnectivity.appreciationPotential, 15, currentY, 180, 5, "Helvetica", "normal", 10, "#374151");
   }
 
-  // 9. Developer Benchmarking
+  // 10. Developer Benchmarking
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("9. Developer Benchmarking", 15, currentY);
+  doc.text("10. Developer Benchmarking", 15, currentY);
   currentY += 10;
 
   const devHeaders = ["Developer", "Years in Biz", "Delivered", "Delivery Record", "Quality Score", "CSAT", "Financials", "Developer Score"];
@@ -1310,13 +1332,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   ]);
   runAutoTable(doc, devHeaders, devRows, currentY, accentColor, hasNotoSans);
 
-  // 10. Digital Presence
+  // 11. Digital Presence
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("10. Digital Presence", 15, currentY);
+  doc.text("11. Digital Presence", 15, currentY);
   currentY += 10;
 
   const digitalHeaders = ["Project", "Website Quality", "SEO", "Paid Ads", "Social Eng.", "Google Rating", "Portal Rating", "Digital Score"];
@@ -1332,13 +1354,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   ]);
   runAutoTable(doc, digitalHeaders, digitalRows, currentY, accentColor, hasNotoSans);
 
-  // 11. Inventory Health
+  // 12. Inventory Health
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("11. Inventory Health", 15, currentY);
+  doc.text("12. Inventory Health", 15, currentY);
   currentY += 10;
 
   const healthRows = (report.inventoryHealth.metrics || []).map(m => [formatVal(m.metric), formatVal(m.value)]);
@@ -1354,13 +1376,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY = drawTextWithWrapping(doc, report.inventoryHealth.marketVerdict, 15, currentY, 180, 5, "Helvetica", "normal", 10, "#374151");
   }
 
-  // 12. Demand Analysis
+  // 13. Demand Analysis
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("12. Demand Analysis", 15, currentY);
+  doc.text("13. Demand Analysis", 15, currentY);
   currentY += 10;
 
   doc.setFont("Helvetica", "bold");
@@ -1370,28 +1392,34 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   currentY += 6;
 
   const buyerRows = (report.demandAnalysis.buyerMix || []).map(b => [formatVal(b.segment), formatVal(b.sharePercent), formatVal(b.behaviourNote)]);
-  runAutoTable(doc, ["Segment", "Market Share %", "Consumer Behaviour Notes"], buyerRows, currentY, accentColor, hasNotoSans);
+  runAutoTable(doc, ["Buyer Segment", "Share of Demand", "Behaviour & Buying Pattern"], buyerRows, currentY, accentColor, hasNotoSans);
   currentY = (doc as any).lastAutoTable.finalY + 10;
 
-  if (report.demandAnalysis.fastestSellingConfiguration) {
-    currentY = drawTextWithWrapping(doc, "Fastest Selling Product Typology: " + report.demandAnalysis.fastestSellingConfiguration, 15, currentY, 180, 5, "Helvetica", "bold", 10, "#1F2937");
+  const demandSummaryRows = [
+    ["Fastest-Selling Configuration", report.demandAnalysis.fastestSellingConfiguration],
+    ["Slowest-Selling Configuration", report.demandAnalysis.slowestSellingConfiguration],
+    ["Budget Preference", report.demandAnalysis.budgetPreference],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => [k, formatVal(v)]);
+  if (demandSummaryRows.length > 0) {
+    if (currentY > 230) { doc.addPage(); currentY = 25; }
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor("#1F2937");
+    doc.text("Demand Summary:", 15, currentY);
     currentY += 6;
-  }
-  if (report.demandAnalysis.slowestSellingConfiguration) {
-    currentY = drawTextWithWrapping(doc, "Slowest Selling Product Typology: " + report.demandAnalysis.slowestSellingConfiguration, 15, currentY, 180, 5, "Helvetica", "normal", 10, "#374151");
-    currentY += 6;
-  }
-  if (report.demandAnalysis.budgetPreference) {
-    currentY = drawTextWithWrapping(doc, "Budget Range Preferences: " + report.demandAnalysis.budgetPreference, 15, currentY, 180, 5, "Helvetica", "normal", 10, "#374151");
+    runAutoTable(doc, ["Indicator", "Insight"], demandSummaryRows, currentY, accentColor, hasNotoSans);
+    currentY = (doc as any).lastAutoTable.finalY + 10;
   }
 
-  // 13. Rental & Investment
+  // 14. Rental & Investment
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("13. Rental & Investment", 15, currentY);
+  doc.text("14. Rental & Investment", 15, currentY);
   currentY += 10;
 
   const rRows = (report.rentalInvestment.rentalYields || []).map(r => [
@@ -1410,16 +1438,41 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   }
   if (report.rentalInvestment.bestInvestmentOption) {
     currentY = drawTextWithWrapping(doc, "Best Investment Configuration Choice: " + report.rentalInvestment.bestInvestmentOption, 15, currentY, 180, 5, "Helvetica", "bold", 10, "#1F2937");
+    currentY += 8;
   }
 
-  // 14. Future Pipeline
+  const evidence = report.rentalInvestment.resaleRateEvidence || [];
+  if (evidence.length > 0) {
+    if (currentY > 220) { doc.addPage(); currentY = 25; }
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor("#1F2937");
+    doc.text("Resale Rate Evidence - Source-Ranked:", 15, currentY);
+    currentY += 6;
+    const evRows = evidence.map(e => [formatVal(e.rank), formatVal(e.source), formatVal(e.dataType), formatVal(e.reliability), formatVal(e.rateFound), formatVal(e.notes)]);
+    runAutoTable(doc, ["#", "Source", "Data Type", "Reliability", "Rate Found", "Notes"], evRows, currentY, accentColor, hasNotoSans);
+  }
+
+  // 15. Future Pipeline
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("14. Future Pipeline", 15, currentY);
+  doc.text("15. Future Pipeline", 15, currentY);
   currentY += 10;
+
+  const companyRows = (report.futurePipeline.upcomingCompanies || []).map((c, idx) => [String(idx + 1), formatVal(c.companyName), formatVal(c.industryType)]);
+  if (companyRows.length > 0) {
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor("#1F2937");
+    doc.text("Upcoming Companies in the Area:", 15, currentY);
+    currentY += 6;
+    runAutoTable(doc, ["Sr. No.", "Company Name", "Type of Industry"], companyRows, currentY, accentColor, hasNotoSans);
+    currentY = (doc as any).lastAutoTable.finalY + 10;
+    if (currentY > 230) { doc.addPage(); currentY = 25; }
+  }
 
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(12);
@@ -1433,9 +1486,11 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     formatVal(u.launchTimeline),
     formatVal(u.expectedPricing),
     formatVal(u.expectedInventory),
+    formatVal(u.targetSegment),
   ]);
-  runAutoTable(doc, ["Project Name", "Developer", "Expected Launch", "Expected Pricing", "Est. Inventory"], pipelineRows, currentY, accentColor, hasNotoSans);
+  runAutoTable(doc, ["Project Name", "Developer", "Expected Launch", "Expected Pricing", "Est. Inventory", "Target Segment"], pipelineRows, currentY, accentColor, hasNotoSans);
   currentY = (doc as any).lastAutoTable.finalY + 10;
+  if (currentY > 240) { doc.addPage(); currentY = 25; }
 
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(12);
@@ -1446,13 +1501,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   const pipeImpactRows = (report.futurePipeline.impactAssessment || []).map(i => [formatVal(i.factor), formatVal(i.impact)]);
   runAutoTable(doc, ["Factor / Catalyst", "Projected Industry Impact"], pipeImpactRows, currentY, accentColor, hasNotoSans);
 
-  // 15. SWOT Analysis
+  // 16. SWOT Analysis
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("15. SWOT Analysis", 15, currentY);
+  doc.text("16. SWOT Analysis", 15, currentY);
   currentY += 10;
 
   for (const swot of report.swotAnalysis || []) {
@@ -1499,13 +1554,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY += 8;
   }
 
-  // 16. Sales Battle Cards
+  // 17. Sales Battle Cards
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("16. Sales Battle Cards", 15, currentY);
+  doc.text("17. Sales Battle Cards", 15, currentY);
   currentY += 10;
 
   for (const card of report.salesBattleCards || []) {
@@ -1580,25 +1635,25 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
     currentY += 10;
   }
 
-  // 17. Positioning Strategy
+  // 18. Positioning Strategy
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("17. Positioning Strategy", 15, currentY);
+  doc.text("18. Positioning Strategy", 15, currentY);
   currentY += 10;
 
   const positioningRows = (report.positioningStrategy || []).map(p => [formatVal(p.lever), formatVal(p.recommendation), formatVal(p.justification)]);
   runAutoTable(doc, ["Strategic Dimension / Lever", "Actionable Recommendation", "Strategic Justification"], positioningRows, currentY, accentColor, hasNotoSans);
 
-  // 18. Executive Dashboard
+  // 19. Executive Dashboard
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("18. Executive Dashboard", 15, currentY);
+  doc.text("19. Executive Dashboard", 15, currentY);
   currentY += 10;
 
   const dashboardHeaders = ["Project Name", "Price Rating", "Sales Velocity", "Inv Health", "Brand Value", "Value for Money", "Investment Verdict", "CSAT"];
@@ -1614,13 +1669,13 @@ export function buildCompetitorResearchPdfDoc(report: CompetitorResearchReport):
   ]);
   runAutoTable(doc, dashboardHeaders, dashboardRows, currentY, accentColor, hasNotoSans);
 
-  // 19. Management Recommendations
+  // 20. Management Recommendations
   doc.addPage();
   currentY = 25;
   doc.setFont("Helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accentColor);
-  doc.text("19. Management Recommendations", 15, currentY);
+  doc.text("20. Management Recommendations", 15, currentY);
   currentY += 10;
 
   const recommendationRows = (report.managementRecommendations || []).map(m => [formatVal(m.area), formatVal(m.recommendation), formatVal(m.reasoning), formatVal(m.priority)]);

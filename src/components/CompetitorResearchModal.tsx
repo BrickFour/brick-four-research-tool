@@ -567,7 +567,9 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 3. Product Configuration Analysis
-  md += `### 3. Product Configuration Analysis\n\n`;
+  md += `### 3. Competitor Locations Map\n\nCompetitor locations are pinned on the interactive map in the report.\n\n`;
+
+  md += `### 4. Product Configuration Analysis\n\n`;
   md += `#### Competing Configurations\n`;
   md += `| Project | Configuration | Carpet Area | Built-Up Area | Ticket Size | Rate/sqft | Efficiency |\n`;
   md += `| --- | --- | --- | --- | --- | --- | --- |\n`;
@@ -585,7 +587,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 4. Pricing Intelligence
-  md += `### 4. Pricing Intelligence\n\n`;
+  md += `### 5. Pricing Intelligence\n\n`;
   md += `#### Price Benchmark Matrix\n`;
   md += `| Metric | Value |\n`;
   md += `| --- | --- |\n`;
@@ -609,7 +611,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 5. Sales Strategy Analysis
-  md += `### 5. Sales Strategy Analysis\n\n`;
+  md += `### 6. Sales Strategy Analysis\n\n`;
   md += `#### Mystery Shopping Findings\n`;
   md += `| Project | Sales Pitch | Unique Selling Proposition (USP) | Urgency Tactics | Site Visit Experience | Closing Technique |\n`;
   md += `| --- | --- | --- | --- | --- | --- |\n`;
@@ -631,7 +633,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 6. Customer Decision Analysis
-  md += `### 6. Customer Decision Analysis\n\n`;
+  md += `### 7. Customer Decision Analysis\n\n`;
   md += `#### Top Buying Reasons\n`;
   md += `| Rank | Reason | Weight |\n`;
   md += `| --- | --- | --- |\n`;
@@ -659,7 +661,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 7. Amenity Benchmarking
-  md += `### 7. Amenity Benchmarking\n\n`;
+  md += `### 8. Amenity Benchmarking\n\n`;
   md += `#### Amenity Matrix\n`;
   md += `| Amenity | Market Availability | Quality Benchmark | Gap Opportunity |\n`;
   md += `| --- | --- | --- | --- |\n`;
@@ -683,7 +685,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 8. Location Connectivity
-  md += `### 8. Location Connectivity\n\n`;
+  md += `### 9. Location Connectivity\n\n`;
   md += `#### Infrastructure Nodes\n`;
   md += `| Node | Name | Distance | Impact |\n`;
   md += `| --- | --- | --- | --- |\n`;
@@ -702,7 +704,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `${report.locationConnectivity.appreciationPotential}\n\n`;
 
   // 9. Developer Benchmarking
-  md += `### 9. Developer Benchmarking\n\n`;
+  md += `### 10. Developer Benchmarking\n\n`;
   md += `#### Developer Metrics\n`;
   md += `| Developer | Delivery Record | Construction Quality | Customer Satisfaction | Financial Strength | Years in Business | Projects Delivered | Litigation History | Developer Score |\n`;
   md += `| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
@@ -712,7 +714,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 10. Digital Presence
-  md += `### 10. Digital Presence\n\n`;
+  md += `### 11. Digital Presence\n\n`;
   md += `#### Digital Presence Comparison\n`;
   md += `| Project | Website Quality | SEO Visibility | Paid Ads Activity | Social Engagement | Virtual Tours / 3D Walkthroughs | Google Rating | Portal Ratings | Digital Presence Score |\n`;
   md += `| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
@@ -722,7 +724,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 11. Inventory Health
-  md += `### 11. Inventory Health\n\n`;
+  md += `### 12. Inventory Health\n\n`;
   md += `| Metric | Value |\n`;
   md += `| --- | --- |\n`;
   report.inventoryHealth.metrics.forEach(item => {
@@ -731,9 +733,9 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\nMarket Verdict: ${report.inventoryHealth.marketVerdict}\n\n`;
 
   // 12. Demand Analysis
-  md += `### 12. Demand Analysis\n\n`;
-  md += `#### Buyer Mix\n`;
-  md += `| Segment | Share Percent | Behaviour Note |\n`;
+  md += `### 13. Demand Analysis\n\n`;
+  md += `#### Buyer Segment Composition\n`;
+  md += `| Buyer Segment | Share of Demand | Behaviour & Buying Pattern |\n`;
   md += `| --- | --- | --- |\n`;
   report.demandAnalysis.buyerMix.forEach(item => {
     md += `| ${item.segment} | ${item.sharePercent} | ${item.behaviourNote} |\n`;
@@ -743,8 +745,8 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `- **Slowest Selling Configuration**: ${report.demandAnalysis.slowestSellingConfiguration}\n`;
   md += `- **Budget Preference**: ${report.demandAnalysis.budgetPreference}\n\n`;
 
-  // 13. Rental Investment
-  md += `### 13. Rental Investment\n\n`;
+  // 14. Rental Investment
+  md += `### 14. Rental Investment\n\n`;
   md += `#### Rental Yields Matrix\n`;
   md += `| Configuration | Average Rent | Average Price | Gross Yield | Vacancy Rate |\n`;
   md += `| --- | --- | --- | --- | --- |\n`;
@@ -754,9 +756,27 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
   md += `- **Capital Appreciation Projection**: ${report.rentalInvestment.capitalAppreciation}\n`;
   md += `- **Best Performing Option**: ${report.rentalInvestment.bestInvestmentOption}\n\n`;
+  if (report.rentalInvestment.resaleRateEvidence?.length) {
+    md += `#### Resale Rate Evidence — Source-Ranked\n`;
+    md += `| # | Source | Data Type | Reliability | Rate Found | Notes |\n`;
+    md += `| --- | --- | --- | --- | --- | --- |\n`;
+    report.rentalInvestment.resaleRateEvidence.forEach(item => {
+      md += `| ${item.rank} | ${item.source} | ${item.dataType} | ${item.reliability} | ${item.rateFound} | ${item.notes} |\n`;
+    });
+    md += `\n`;
+  }
 
-  // 14. Future Pipeline
-  md += `### 14. Future Pipeline\n\n`;
+  // 15. Future Pipeline
+  md += `### 15. Future Pipeline\n\n`;
+  if (report.futurePipeline.upcomingCompanies?.length) {
+    md += `#### Upcoming Companies in the Area\n`;
+    md += `| Sr. No. | Company Name | Type of Industry |\n`;
+    md += `| --- | --- | --- |\n`;
+    report.futurePipeline.upcomingCompanies.forEach((item, idx) => {
+      md += `| ${idx + 1} | ${item.companyName} | ${item.industryType} |\n`;
+    });
+    md += `\n`;
+  }
   md += `#### Upcoming Projects\n`;
   md += `| Project | Developer | Expected Launch | Expected Pricing | Expected Inventory | Target Segment |\n`;
   md += `| --- | --- | --- | --- | --- | --- |\n`;
@@ -774,7 +794,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 15. SWOT Analysis
-  md += `### 15. SWOT Analysis\n\n`;
+  md += `### 16. SWOT Analysis\n\n`;
   report.swotAnalysis.forEach(item => {
     md += `#### SWOT: ${item.entity}\n`;
     md += `\`\`\`\n`;
@@ -805,7 +825,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   });
 
   // 16. Sales Battle Cards
-  md += `### 16. Sales Battle Cards\n\n`;
+  md += `### 17. Sales Battle Cards\n\n`;
   report.salesBattleCards.forEach(card => {
     md += `#### Battle Card: ${card.competitor}\n`;
     md += `* **Summary**: ${card.summary}\n`;
@@ -827,7 +847,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   });
 
   // 17. Positioning Strategy
-  md += `### 17. Positioning Strategy\n\n`;
+  md += `### 18. Positioning Strategy\n\n`;
   md += `#### Strategic Levers\n`;
   md += `| Lever | Recommendation | Justification |\n`;
   md += `| --- | --- | --- |\n`;
@@ -837,7 +857,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 18. Executive Dashboard
-  md += `### 18. Executive Dashboard\n\n`;
+  md += `### 19. Executive Dashboard\n\n`;
   md += `| Project | Price Rating | Sales Velocity | Inventory | Brand Rating | Value for Money | Investment Rating | Customer Satisfaction |\n`;
   md += `| --- | --- | --- | --- | --- | --- | --- | --- |\n`;
   report.executiveDashboard.forEach(item => {
@@ -846,7 +866,7 @@ function generateDetailedReportMarkdown(report: CompetitorResearchReport): strin
   md += `\n`;
 
   // 19. Management Recommendations
-  md += `### 19. Management Recommendations\n\n`;
+  md += `### 20. Management Recommendations\n\n`;
   md += `| Priority | Focus Area | Strategic Recommendation | Analytical Reasoning |\n`;
   md += `| --- | --- | --- | --- |\n`;
   report.managementRecommendations.forEach(item => {
@@ -950,7 +970,7 @@ export default function CompetitorResearchModal({
       onUpdate(updated);
     } else {
       const sectionData = { ...(report[section] as any) };
-      sectionData[field] = [...sectionData[field], defaultVal];
+      sectionData[field] = [...(sectionData[field] || []), defaultVal];
       const updated = { ...report, [section]: sectionData };
       setReport(updated);
       onUpdate(updated);
@@ -1745,34 +1765,52 @@ export default function CompetitorResearchModal({
                   <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">13</span>
                   DEMAND METRIC ANALYSIS
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="md:col-span-2 border border-zinc-200 rounded-xl p-4">
-                    <span className="text-xs uppercase font-extrabold text-zinc-400 block mb-3">Buyer Segment Composition</span>
-                    <div className="space-y-2 text-sm">
-                      {report.demandAnalysis.buyerMix.map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-center py-1.5 border-b border-zinc-100 last:border-b-0">
-                          <span className="font-bold text-zinc-700">{item.segment}</span>
-                          <div className="flex items-center gap-3">
-                            <span className="text-zinc-500 font-semibold">{item.behaviourNote}</span>
-                            <span className="font-mono font-extrabold bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full">{item.sharePercent}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                <div className="space-y-3">
+                  <h4 className="text-sm font-extrabold text-zinc-900">Buyer Segment Composition</h4>
+                  <div className="overflow-x-auto border border-zinc-200 rounded-xl bg-white shadow-sm">
+                    <table className="w-full text-sm text-left border-collapse">
+                      <thead>
+                        <tr className="bg-zinc-100 font-bold border-b border-zinc-200">
+                          <th className="p-3 w-48">Buyer Segment</th>
+                          <th className="p-3 w-56">Share of Demand</th>
+                          <th className="p-3">Behaviour &amp; Buying Pattern</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200/60">
+                        {(report.demandAnalysis.buyerMix || []).map((item, idx) => {
+                          const pct = Math.min(100, Math.max(0, parseFloat(String(item.sharePercent).replace(/[^\d.]/g, "")) || 0));
+                          return (
+                            <tr key={idx} className="hover:bg-zinc-50/40 align-top">
+                              <td className="p-3 font-bold text-zinc-800">{item.segment}</td>
+                              <td className="p-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden min-w-[60px]" aria-hidden="true">
+                                    <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${pct}%` }} />
+                                  </div>
+                                  <span className="font-bold text-emerald-800 whitespace-nowrap tabular-nums">{item.sharePercent}</span>
+                                </div>
+                              </td>
+                              <td className="p-3 text-zinc-700 leading-relaxed">{item.behaviourNote}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="bg-zinc-50 rounded-xl border border-zinc-200 p-4 space-y-4 text-sm">
-                    <div>
-                      <span className="text-[9px] uppercase font-bold text-zinc-400 block">Fastest-Selling Configurations</span>
-                      <p className="font-bold text-emerald-800 mt-0.5">{report.demandAnalysis.fastestSellingConfiguration}</p>
-                    </div>
-                    <div>
-                      <span className="text-[9px] uppercase font-bold text-zinc-400 block">Slowest-Selling Configurations</span>
-                      <p className="font-bold text-rose-800 mt-0.5">{report.demandAnalysis.slowestSellingConfiguration}</p>
-                    </div>
-                    <div>
-                      <span className="text-[9px] uppercase font-bold text-zinc-400 block">Target Pricing Index / Budget Range</span>
-                      <p className="font-bold text-zinc-800 mt-0.5">{report.demandAnalysis.budgetPreference}</p>
-                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="border border-zinc-200 border-l-4 border-l-emerald-600 rounded-xl p-4 bg-white">
+                    <span className="text-xs uppercase tracking-wide font-bold text-emerald-800 block">Fastest-Selling Configuration</span>
+                    <p className="text-sm font-medium text-zinc-800 mt-2 leading-relaxed">{report.demandAnalysis.fastestSellingConfiguration}</p>
+                  </div>
+                  <div className="border border-zinc-200 border-l-4 border-l-rose-600 rounded-xl p-4 bg-white">
+                    <span className="text-xs uppercase tracking-wide font-bold text-rose-800 block">Slowest-Selling Configuration</span>
+                    <p className="text-sm font-medium text-zinc-800 mt-2 leading-relaxed">{report.demandAnalysis.slowestSellingConfiguration}</p>
+                  </div>
+                  <div className="border border-zinc-200 border-l-4 border-l-zinc-500 rounded-xl p-4 bg-white">
+                    <span className="text-xs uppercase tracking-wide font-bold text-zinc-700 block">Budget Preference</span>
+                    <p className="text-sm font-medium text-zinc-800 mt-2 leading-relaxed">{report.demandAnalysis.budgetPreference}</p>
                   </div>
                 </div>
 
@@ -1815,6 +1853,65 @@ export default function CompetitorResearchModal({
                   </table>
                 </div>
 
+                {report.rentalInvestment.capitalAppreciation && (
+                  <p className="text-sm text-zinc-700 leading-relaxed">
+                    <span className="font-bold text-zinc-900">Capital appreciation: </span>
+                    {report.rentalInvestment.capitalAppreciation}
+                  </p>
+                )}
+
+                {report.rentalInvestment.resaleRateEvidence && report.rentalInvestment.resaleRateEvidence.length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-extrabold text-zinc-900">Resale Rate Evidence — Source-Ranked</h4>
+                    <p className="text-xs text-zinc-500">
+                      Sources in priority order (1 = most reliable). Prices above use the highest-ranked source that has a figure.
+                    </p>
+                    <div className="overflow-x-auto border border-zinc-200 rounded-xl bg-white shadow-sm">
+                      <table className="w-full text-sm text-left border-collapse">
+                        <thead>
+                          <tr className="bg-zinc-100 font-bold border-b border-zinc-200">
+                            <th className="p-3 w-10">#</th>
+                            <th className="p-3">Source</th>
+                            <th className="p-3">Data Type</th>
+                            <th className="p-3">Reliability</th>
+                            <th className="p-3">Rate Found</th>
+                            <th className="p-3">Notes</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-200/60">
+                          {report.rentalInvestment.resaleRateEvidence.map((item, idx) => {
+                            const notFound = /not available/i.test(item.rateFound);
+                            return (
+                              <tr key={idx} className="hover:bg-zinc-50/30 align-top">
+                                <td className="p-3 text-zinc-500 font-semibold">{item.rank}</td>
+                                <td className="p-3 font-bold text-zinc-800">{item.source}</td>
+                                <td className="p-3 text-zinc-700">{item.dataType}</td>
+                                <td className="p-3 text-zinc-700 whitespace-nowrap">{item.reliability}</td>
+                                <td className="p-2">
+                                  <input
+                                    type="text"
+                                    value={item.rateFound}
+                                    onChange={(e) => updateSectionArrayItem("rentalInvestment", "resaleRateEvidence", idx, "rateFound", e.target.value)}
+                                    className={`w-full p-1 bg-zinc-50 rounded ${notFound ? "text-zinc-400 italic" : "text-emerald-800 font-bold"}`}
+                                  />
+                                </td>
+                                <td className="p-2">
+                                  <input
+                                    type="text"
+                                    value={item.notes}
+                                    onChange={(e) => updateSectionArrayItem("rentalInvestment", "resaleRateEvidence", idx, "notes", e.target.value)}
+                                    className="w-full p-1 bg-zinc-50 rounded text-zinc-600"
+                                  />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
                 <p className="text-xs md:text-sm text-zinc-700 font-medium italic border-l-4 border-zinc-400 bg-zinc-50 p-4 rounded-r-xl mt-6 leading-relaxed block shadow-xs">
                   Sources & Methodology: Figures are compiled using AI-based market estimation, cross-referenced
                   against typical public listing portals (e.g., 99acres, MagicBricks, Housing.com), builder
@@ -1829,8 +1926,42 @@ export default function CompetitorResearchModal({
                   <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">15</span>
                   FUTURE PIPELINE ANALYSIS
                 </h3>
-                <div className="space-y-4">
-                    <div className="border border-zinc-200 rounded-lg overflow-hidden">
+                {/* Companies setting up in the area: Sr. No. | Company Name | Type of Industry */}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-extrabold text-zinc-900">Upcoming Companies in the Area</h4>
+                  <div className="border border-zinc-200 rounded-lg overflow-x-auto">
+                    <table className="w-full text-sm text-left border-collapse">
+                      <thead>
+                        <tr className="bg-zinc-100 font-bold border-b border-zinc-200">
+                          <th className="p-3 w-20">Sr. No.</th>
+                          <th className="p-3">Company Name</th>
+                          <th className="p-3">Type of Industry</th>
+                          <th className="p-3 w-12"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(report.futurePipeline.upcomingCompanies || []).length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="p-3 text-zinc-500 italic">No companies listed for this report yet. Use "Add Company" to add one.</td>
+                          </tr>
+                        )}
+                        {(report.futurePipeline.upcomingCompanies || []).map((item, idx) => (
+                          <tr key={idx} className="border-b border-zinc-100">
+                            <td className="p-3 text-zinc-600 font-semibold">{idx + 1}</td>
+                            <td className="p-2"><input type="text" value={item.companyName} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingCompanies", idx, "companyName", e.target.value)} className="w-full p-1 bg-zinc-50 rounded font-bold" /></td>
+                            <td className="p-2"><input type="text" value={item.industryType} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingCompanies", idx, "industryType", e.target.value)} className="w-full p-1 bg-zinc-50 rounded" /></td>
+                            <td className="p-2 text-center"><button onClick={() => removeSectionArrayItem("futurePipeline", "upcomingCompanies", idx)} className="text-rose-600 hover:bg-rose-50 p-1 rounded" title="Delete row"><Trash2 size={14} /></button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button onClick={() => addSectionArrayItem("futurePipeline", "upcomingCompanies", { companyName: "Company Name", industryType: "Manufacturing of ..." })} className="text-xs text-emerald-800 font-bold bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1"><Plus size={12} /> Add Company</button>
+                </div>
+
+                <div className="space-y-3">
+                    <h4 className="text-sm font-extrabold text-zinc-900">Upcoming Projects</h4>
+                    <div className="border border-zinc-200 rounded-lg overflow-x-auto">
                       <table className="w-full text-sm text-left border-collapse">
                         <thead>
                           <tr className="bg-zinc-100 font-bold border-b border-zinc-200">
@@ -1839,6 +1970,7 @@ export default function CompetitorResearchModal({
                             <th className="p-3">Launch Timeline</th>
                             <th className="p-3">Pricing Range</th>
                             <th className="p-3">Inventory Size</th>
+                            <th className="p-3">Target Segment</th>
                             <th className="p-3 w-12"></th>
                           </tr>
                         </thead>
@@ -1849,7 +1981,8 @@ export default function CompetitorResearchModal({
                               <td className="p-2"><input type="text" value={item.developer} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "developer", e.target.value)} className="w-full p-1 bg-zinc-50 rounded" /></td>
                               <td className="p-2"><input type="text" value={item.launchTimeline} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "launchTimeline", e.target.value)} className="w-full p-1 bg-zinc-50 rounded font-mono" /></td>
                               <td className="p-2"><input type="text" value={item.expectedPricing} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "expectedPricing", e.target.value)} className="w-full p-1 bg-zinc-50 rounded" /></td>
-                              <td className="p-2"><input type="text" value={item.expectedInventory} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "expectedInventory", e.target.value)} className="w-full p-1 bg-zinc-50 rounded font-mono" /></td>
+                              <td className="p-2"><input type="text" value={item.expectedInventory} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "expectedInventory", e.target.value)} className="w-full p-1 bg-zinc-50 rounded" /></td>
+                              <td className="p-2"><input type="text" value={item.targetSegment} onChange={(e) => updateSectionArrayItem("futurePipeline", "upcomingProjects", idx, "targetSegment", e.target.value)} className="w-full p-1 bg-zinc-50 rounded" /></td>
                               <td className="p-2 text-center"><button onClick={() => removeSectionArrayItem("futurePipeline", "upcomingProjects", idx)} className="text-rose-600 hover:bg-rose-50 p-1 rounded"><Trash2 size={14} /></button></td>
                             </tr>
                           ))}
@@ -1858,6 +1991,30 @@ export default function CompetitorResearchModal({
                     </div>
                     <button onClick={() => addSectionArrayItem("futurePipeline", "upcomingProjects", { project: "New Pipeline Project", developer: "Developer", launchTimeline: "Q4 2026", expectedPricing: "₹14,000/sqft", expectedInventory: "200", targetSegment: "Premium" })} className="text-xs text-emerald-800 font-bold bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1"><Plus size={12} /> Add Pipeline Row</button>
                   </div>
+
+                {(report.futurePipeline.impactAssessment || []).length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-extrabold text-zinc-900">Pipeline Impact Assessment</h4>
+                    <div className="border border-zinc-200 rounded-lg overflow-x-auto">
+                      <table className="w-full text-sm text-left border-collapse">
+                        <thead>
+                          <tr className="bg-zinc-100 font-bold border-b border-zinc-200">
+                            <th className="p-3 w-56">Factor</th>
+                            <th className="p-3">Expected Impact</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {report.futurePipeline.impactAssessment.map((item, idx) => (
+                            <tr key={idx} className="border-b border-zinc-100 align-top">
+                              <td className="p-3 font-bold text-zinc-800">{item.factor}</td>
+                              <td className="p-2"><input type="text" value={item.impact} onChange={(e) => updateSectionArrayItem("futurePipeline", "impactAssessment", idx, "impact", e.target.value)} className="w-full p-1 bg-zinc-50 rounded text-zinc-700" /></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
 
                   <p className="text-xs md:text-sm text-zinc-700 font-medium italic border-l-4 border-zinc-400 bg-zinc-50 p-4 rounded-r-xl mt-6 leading-relaxed block shadow-xs">
                     Sources & Methodology: Figures are compiled using AI-based market estimation, cross-referenced
